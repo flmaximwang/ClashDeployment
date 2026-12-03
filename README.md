@@ -22,6 +22,7 @@
     ├── config/shared-rules.yaml    覆写快照（GitHub 拉不到时的兜底）
     ├── scripts/metaxd.py           公共库：控制面、内核面、校验
     ├── scripts/metaxdctl.py        install / sync / status / rollback
+    ├── scripts/node-dns-fix.py     入口域名 hosts 兜底（机场 GeoDNS 假 IP 自愈）
     └── data/                       容器挂载点：二进制、geo 数据、profiles、active.yaml
 ```
 
@@ -149,6 +150,8 @@ ExecStart=/usr/bin/python3 {{ROOT}}/scripts/metaxdctl.py sync
 
 `Type=oneshot`、`UMask=0077`、`TimeoutStartSec=5min`；timer 是 `OnCalendar=hourly`、`Persistent=true`。日志用 `journalctl -u metacubexd-rules-sync` 看。
 
+另有一个独立的 `node-dns-fix` 定时器（`systemd/node-dns-fix.{service,timer}`，每 10 分钟一次），只负责在机场域名被国内 DNS 解析到死 IP 时把 hosts 找回来：代理健康时什么都不做，不重载连接。见 [docs/node-dns-entry.md](docs/node-dns-entry.md)。
+
 ## 改配置的正确姿势
 
 | 想改什么 | 改哪里 | 怎么生效 |
@@ -157,6 +160,7 @@ ExecStart=/usr/bin/python3 {{ROOT}}/scripts/metaxdctl.py sync
 | DNS、sniffer、TUN、CORS 等运行时设置 | 本机 `config/merge-base.yaml` | 跑一次 `install --force`，或改 Merge 后重新激活 |
 | 换机场 | `install --force --airport-url ...` | 重装基础配置，Merge 与选择保留 |
 | 立刻刷新节点 | 面板 provider 页，或 `PUT /providers/proxies/active` | 内核重拉订阅，`interval` 只决定自动周期 |
+| 节点入口域名被解析到死 IP | 不用手改：`node-dns-fix` 定时器自动探测并写 hosts | 每 10 分钟自检，或 `systemctl start node-dns-fix` |
 | 单台机器的节点选择 | 面板 | 立即生效，同步不会覆盖 |
 
 `merge-base.yaml` 与仓库里的 `shared-rules.yaml` 是分层关系：前者是运行时骨架（不含节点、不含规则），后者只覆盖三个阶段。两者用 `|` 合并，所以 `shared-rules.yaml` 里不要出现 `dns`、`tun` 这类键——`check_shared` 会直接拒掉。

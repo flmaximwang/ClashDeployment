@@ -119,6 +119,24 @@ dig @127.0.0.1 -p 1053 discord.com +short
 - 返回 `200` 但验收要的是 `204`：出口是透明代理或中间设备改写了响应，不一定是故障。
 - 只想跳过探测：`sync --skip-traffic` / `status --verify` 无此开关，用 `sync --skip-traffic` 确认收敛即可。
 
+### 节点入口域名解析到假 IP
+症状：机器正常、节点列表有内容，但**所有**节点延迟超时，走代理的请求全 `000`，依赖代理的服务（Discord 网关之类）一起掉线。
+
+根因是机场的 GeoDNS：入口域名在国内递归下解析到一个死 IP（境外探针也连不上），境外解析才是可用的。
+
+```bash
+# 境外视角看域名指向哪里，并对该 IP 探端口
+curl -s -X POST "https://check-host.net/check-dns?host=<入口域名>&max_nodes=4" -H "Accept: application/json"
+curl -s "https://check-host.net/check-tcp?host=<候选IP>:<端口>&max_nodes=4" -H "Accept: application/json"
+```
+
+处理由 `node-dns-fix` 定时器自动完成（每 10 分钟）：代理不通时用境外探针取真实 IP、做 TCP 探活、写 hosts、校验后热重载，失败回滚。手工干预与原理见 [node-dns-entry.md](node-dns-entry.md)。
+
+```bash
+sudo tail /opt/metacubexd-prod/node-dns-fix.log
+sudo systemctl start node-dns-fix.service     # 让探测立刻重跑一次
+```
+
 ### GitHub 拉不到
 
 ```
@@ -142,6 +160,7 @@ dig @127.0.0.1 -p 1053 discord.com +short
 | 校验失败详情 | `/opt/metacubexd-prod/validation-error.log` |
 | 上次同步前的 Merge | `/opt/metacubexd-prod/merge-before-last-sync.yaml` |
 | 节点选择快照 | `/opt/metacubexd-prod/selections.json` |
+| 入口 DNS 自愈 | `/opt/metacubexd-prod/node-dns-fix.log` |
 
 ## 第一次上线前值得做的检查
 

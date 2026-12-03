@@ -1,0 +1,10 @@
+[Unit]
+Description=Run node-dns-fix every 10 minutes and on boot
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=10min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

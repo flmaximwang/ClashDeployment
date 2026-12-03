@@ -1,0 +1,9 @@
+[Unit]
+Description=Keep mihomo node entry DNS pinned to a reachable IP
+Documentation=https://github.com/flmaximwang/Tutorial-MihomoDeployment
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/metacubexd-prod/scripts/node-dns-fix.py
