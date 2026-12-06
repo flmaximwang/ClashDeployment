@@ -1,6 +1,6 @@
 [Unit]
 Description=Keep mihomo node entry DNS pinned to a reachable IP
-Documentation=https://github.com/flmaximwang/Tutorial-MihomoDeployment
+Documentation=https://github.com/flmaximwang/ClashDeployment
 After=docker.service network-online.target
 Wants=network-online.target
 

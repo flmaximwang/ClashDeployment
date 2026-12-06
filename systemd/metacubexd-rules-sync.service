@@ -1,6 +1,6 @@
 [Unit]
 Description=Sync shared Mihomo rules from GitHub into MetaCubeXD
-Documentation=https://github.com/flmaximwang/Tutorial-MihomoDeployment
+Documentation=https://github.com/flmaximwang/ClashDeployment
 After=docker.service network-online.target
 Wants=network-online.target
 
