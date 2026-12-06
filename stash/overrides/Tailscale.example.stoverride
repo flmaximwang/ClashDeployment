@@ -1,0 +1,31 @@
+# =====================================================================
+# Stash 覆写模板：Tailscale (iPhone) 节点
+# 用法：复制为 Tailscale.stoverride，填入你自己的 Tailscale auth-key 后，
+#       放入 iCloud Drive 的 Stash/override 目录，仅在 iPhone 上启用。
+#       （Tailscale.stoverride 已在 .gitignore 中排除，切勿将真实 auth-key 提交到仓库）
+# =====================================================================
+name: 'Tailscale (iPhone)'
+desc: |-
+  在 Stash 内接入 Tailscale：节点 + tailnet 域名规则。
+  用新 auth-key 以全新设备注册，节点名 custom-ts-iphone。
+  ⚠️ 注册成功后不要再改节点名：Stash 按「代理名」持久化 Tailscale 身份，
+  改名等于换新设备，用过的 auth-key 不能复用。
+author: 'Hermes'
+date: '2026-10-23'
+version: '2.1.0'
+
+proxies:
+  # custom- 前缀：会被 addons_通用分流.stoverride 的 filter 排除，避免控制连接被选回自己
+  - name: custom-ts-iphone
+    type: tailscale
+    auth-key: tskey-auth-«your-tailscale-auth-key»
+    # hostname: iphone-stash
+    auto-route-disabled: false
+    benchmark-disabled: true
+
+rules:
+  # tailnet 域名走内置 tailscale 节点（只在这台设备上存在）
+  - "DOMAIN-SUFFIX,ts.net,custom-ts-iphone"
+  # 共用文件不再写 100.64/10，这里补上，tailnet 字面 IP 也走本节点
+  - "IP-CIDR,100.64.0.0/10,custom-ts-iphone,no-resolve"
+  - "IP-CIDR6,fd7a:115c:a1e0::/48,custom-ts-iphone,no-resolve"

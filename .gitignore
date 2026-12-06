@@ -19,6 +19,10 @@ data.yaml
 mihomo-managed-rules.yaml
 rule-candidates.csv
 
+# Stash 含真实凭据的覆写（只提交 *.example.stoverride）
+stash/overrides/Tailscale.stoverride
+stash/overrides/ClaudeCode.stoverride
+
 # 编辑器
 .vscode/
 .idea/

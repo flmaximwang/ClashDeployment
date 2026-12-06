@@ -1,0 +1,293 @@
+# =====================================================================
+# Stash 覆写：通用分流（订阅无关）
+# 合并来源：addons_FlyingBird / addons_Haita / addons_RenzheCloud / addons_魔戒
+#          + AutoHop.stoverride（2026-10-24 合并）
+#
+# 四条原则：
+#   1. 不引用任何机场自带的策略组名（国外流量 / 其他流量 / Haita Cloud /
+#      ✈️ 手动切换 / 🚀 节点选择 / 节点选择 …）。换订阅、换机场都不用改这份文件。
+#   2. 策略组全部由 include-all + filter 现场生成，只依赖「节点名里的地区关键字」。
+#      订阅里有几个节点就有几个，节点增减自适应。
+#   3. 地域判定交给 GEOIP（目标 IP + MaxMind 库），不维护国内域名清单。
+#   4. 不写 MATCH。覆写规则插在订阅规则之前，写 MATCH 等于把订阅自带规则全部废掉
+#      —— 原 addons_Haita / addons_魔戒 末尾的 MATCH,DIRECT 就是这个问题。
+#
+# 命名约定：覆写里定义的代理组统一加「跨订阅-」前缀，一眼区别于订阅自带的组。
+# 2026-10-24：「全部节点」与「自动优选」定义完全相同，已合并为「♻️跨订阅-自动优选」。
+# 2026-11-13：第 10 段由「163.com / netease.com 走代理」改为网易云全链路直连。
+# 2026-11-25：第 1 段美国出口补齐 www/play/storage.googleapis.com、lh3.googleusercontent.com、
+#           cloudaicompanion/aiplatform/sandbox、antigravity-cli-auto-updater（见 1.4.1）。
+# 2026-12-06：新增「Gemini」策略组（1.5.0）。Gemini App 的地区判定入口是
+#           robinfrontend-pa.googleapis.com，与网页版共用名单不同：港澳不在 iOS 名单内，
+#           故该组只挂美/日/英/台/韩/新 与自动优选，不挂香港。默认美国。
+# 2026-12-06：Antigravity 与 Gemini 合并为单一「Google AI」组（1.6.0）。
+#           两个组各自选地区会出现「OAuth 走美国、地区判定走日本」的错配，
+#           合并后切一次地区两边同时生效。规则顺序：Gemini 判定入口在前，Antigravity 在后。
+# 2026-12-06：补 Gemini App 漏网域名（1.6.1）。实测 signaler-pa.googleapis.com 落到香港节点、
+#           update.googleapis.com 走 DIRECT(GEOIP)。新增 signaler-pa / update.googleapis.com，
+#           并用 DOMAIN-KEYWORD,-pa.googleapis.com 兜住整个 *-pa 系列 App 后端。
+# 2026-12-06：再补资源/下载类域名（1.6.2）。实测 lh3.googleusercontent.com 漂到新加坡、
+#           edgdl.me.gvt1.com 漂到香港集群。新增 googleusercontent.com / gvt1.com 后缀。
+# =====================================================================
+name: '通用分流（订阅无关）'
+desc: |-
+  合并 4 份 addons_* 覆写 + AutoHop 跨订阅自动选择，规则与策略组都不依赖具体订阅。
+  · 出口：🌐跨订阅-手动选择（全节点手选）、♻️跨订阅-自动优选（url-test 自动挑最快）
+  · 地区：🇭🇰 🇹🇼 🇯🇵 🇸🇬 🇺🇸 🇰🇷 🇬🇧，按节点名关键字自动归组，组空则回落 DIRECT
+  · 地域：GEOIP,CN → DIRECT，内网 → DIRECT（MaxMind 判定，与订阅无关）
+  · 网易云：music.163.com / *.126.net / *.127.net → DIRECT（版权与连通性都要大陆 IP）
+  · Google AI：Antigravity 与 Gemini 共用一个「Google AI」组（美/日/英/韩/新/台 + 自动优选，默认美国，不挂香港）。
+    覆盖 Gemini App 地区判定入口 robinfrontend-pa、*-pa 系列 App 后端（signaler-pa 等）、Gemini 前端域名、
+    update.googleapis.com、Antigravity 服务/模型接口、Google OAuth 与遥测端点。
+  约定：自建节点用 custom- 前缀，会被所有跨订阅组排除（避免拨号回环）。
+author: 'Hermes'
+date: '2026-12-06'
+version: '1.6.2'
+
+# =====================================================================
+# 策略组：全部由 include-all + filter 生成
+#   include-all: true  = 订阅里的全部节点 + 全部远程代理集，订阅换了也照样成立
+#   filter             = 正则挑名字（Go RE2 语法，不支持 lookahead）
+# =====================================================================
+proxy-groups:
+  # ---------- 出口 ----------
+  - name: "🌐跨订阅-手动选择"
+    type: select
+    include-all: true
+    # 排除 custom- 自建节点；并排除 DIRECT / REJECT / REJECT-DROP / GLOBAL
+    # 这类「纯大写」内置策略（filter 只保留匹配项，没有 lookahead 可用，
+    # 所以用「必须存在一个非 A-Z、非连字符的字符」来挡掉纯大写名字）。
+    filter: '^(?:[^c]|c[^u]|cu[^s]|cus[^t]|cust[^o]|custo[^m]).*[^A-Z-]'
+
+  - name: "♻️跨订阅-自动优选"
+    type: url-test
+    include-all: true
+    filter: '^(?:[^c]|c[^u]|cu[^s]|cus[^t]|cust[^o]|custo[^m]).*[^A-Z-]'
+    interval: 300
+    tolerance: 50
+    lazy: false
+
+  # ---------- 地区（按节点名关键字归组）----------
+  - name: "🇭🇰跨订阅-香港"
+    type: url-test
+    include-all: true
+    filter: '(?i)(香港|🇭🇰|\bHK\b|Hong\s?Kong)'
+    interval: 300
+    tolerance: 50
+
+  - name: "🇹🇼跨订阅-台湾"
+    type: url-test
+    include-all: true
+    filter: '(?i)(台湾|臺灣|台北|🇹🇼|\bTW\b|Taiwan)'
+    interval: 300
+    tolerance: 50
+
+  - name: "🇯🇵跨订阅-日本"
+    type: url-test
+    include-all: true
+    filter: '(?i)(日本|东京|東京|大阪|🇯🇵|\bJP\b|Japan)'
+    interval: 300
+    tolerance: 50
+
+  - name: "🇸🇬跨订阅-新加坡"
+    type: url-test
+    include-all: true
+    filter: '(?i)(新加坡|狮城|獅城|🇸🇬|\bSG\b|Singapore)'
+    interval: 300
+    tolerance: 50
+
+  - name: "🇺🇸跨订阅-美国"
+    type: url-test
+    include-all: true
+    filter: '(?i)(美国|美國|洛杉矶|洛杉磯|圣何塞|聖何塞|西雅图|🇺🇸|\bUS\b|\bUSA\b|United\s?States|America)'
+    interval: 300
+    tolerance: 50
+
+  - name: "🇰🇷跨订阅-韩国"
+    type: url-test
+    include-all: true
+    filter: '(?i)(韩国|韓國|首尔|首爾|🇰🇷|\bKR\b|Korea)'
+    interval: 300
+    tolerance: 50
+
+  - name: "🇬🇧跨订阅-英国"
+    type: url-test
+    include-all: true
+    filter: '(?i)(英国|英國|伦敦|倫敦|🇬🇧|\bUK\b|\bGB\b|United\s?Kingdom|Britain)'
+    interval: 300
+    tolerance: 50
+
+  # ---------- Google AI（Antigravity + Gemini 共用出口）----------
+  # 这两类流量必须落在同一个出口上，否则会出现「token 在美国拿、地区判定在日本做」的错配：
+  #   1) Google 账号的 OAuth 与地区标记（accounts / oauth2 / generativelanguage）
+  #   2) Gemini App 的地区判定入口 robinfrontend-pa
+  # 可用地区名单比网页版窄，iOS 版不含港澳，所以这里故意不挂「🇭🇰跨订阅-香港」；
+  # 实测：US 可用；TW 对 Antigravity / AGY 报过 region unsupported（仅作备用）；
+  #       SG 共享 IP 被 Google 判成 CN（IP 送中）。默认美国。
+  - name: "Google AI"
+    type: select
+    proxies:
+      - "🇺🇸跨订阅-美国"
+      - "🇯🇵跨订阅-日本"
+      - "🇬🇧跨订阅-英国"
+      - "🇰🇷跨订阅-韩国"
+      - "🇸🇬跨订阅-新加坡"
+      - "🇹🇼跨订阅-台湾"
+      - "♻️跨订阅-自动优选"
+
+# =====================================================================
+# 规则：按「具体 → 宽泛」排，最后交给 GEOIP 兜底；不写 MATCH
+# =====================================================================
+rules:
+  # ===== Google AI（Antigravity + Gemini 同一出口）=====
+  # 排最前：Gemini App 的地区判定入口 robinfrontend-pa 必须在这里命中，
+  # 它落在哪个出口，Google 就认为你在哪个国家 / 地区。
+  - "DOMAIN,robinfrontend-pa.googleapis.com,Google AI"
+  - "DOMAIN,webchannel-robinfrontend-pa.googleapis.com,Google AI"
+  - "DOMAIN-KEYWORD,robinfrontend,Google AI"          # 域名可能轮换，关键字兜底
+  - "DOMAIN-SUFFIX,gemini.google.com,Google AI"
+  - "DOMAIN-SUFFIX,gemini.google,Google AI"
+  - "DOMAIN,assistantfrontend-pa.googleapis.com,Google AI"
+  - "DOMAIN,proactivebackend-pa.googleapis.com,Google AI"
+  - "DOMAIN,aisandbox-pa.googleapis.com,Google AI"
+  - "DOMAIN,geller-pa.googleapis.com,Google AI"
+  - "DOMAIN,notifications-pa.googleapis.com,Google AI"
+  - "DOMAIN,firebaseinstallations.googleapis.com,Google AI"
+  - "DOMAIN-SUFFIX,app-measurement.com,Google AI"
+  - "DOMAIN,signaler-pa.googleapis.com,Google AI"      # 实时信令；原来落到「香港集群」节点
+  - "DOMAIN,update.googleapis.com,Google AI"           # 组件/资源更新检查；原来 DIRECT(GEOIP)
+  - "DOMAIN-SUFFIX,pa.googleapis.com,Google AI"
+  - "DOMAIN-KEYWORD,-pa.googleapis.com,Google AI"      # 兜住整个 *-pa 系列 App 后端
+  - "DOMAIN-SUFFIX,googleusercontent.com,Google AI"    # lh3/lh4/lh5… App 资源图（原来漂到新加坡）
+  - "DOMAIN-SUFFIX,gvt1.com,Google AI"                 # 下载 CDN，含 edgdl.me.gvt1.com（原来漂到香港集群）
+
+  # Antigravity：服务域名 + 模型接口 + Google OAuth + 客户端遥测 / 自动更新
+  - "DOMAIN-SUFFIX,antigravity.google,Google AI"
+  - "DOMAIN-SUFFIX,antigravity.google.com,Google AI"
+  - "DOMAIN,accounts.google.com,Google AI"
+  - "DOMAIN,oauth2.googleapis.com,Google AI"
+  - "DOMAIN,cloudcode-pa.googleapis.com,Google AI"
+  - "DOMAIN,daily-cloudcode-pa.googleapis.com,Google AI"
+  - "DOMAIN,aicode.googleapis.com,Google AI"
+  - "DOMAIN,businessaicode.googleapis.com,Google AI"
+  - "DOMAIN,generativelanguage.googleapis.com,Google AI"
+  - "DOMAIN,cloudaicompanion.googleapis.com,Google AI"
+  - "DOMAIN,aiplatform.googleapis.com,Google AI"
+  - "DOMAIN,sandbox.googleapis.com,Google AI"
+  - "DOMAIN,www.googleapis.com,Google AI"
+  - "DOMAIN,play.googleapis.com,Google AI"
+  - "DOMAIN,storage.googleapis.com,Google AI"
+  - "DOMAIN-SUFFIX,antigravity-cli-auto-updater-974169037036.us-central1.run.app,Google AI"
+
+  # ===== 1. 美国出口 =====
+  - "DOMAIN-SUFFIX,chatgpt.com,🇺🇸跨订阅-美国"
+  - "DOMAIN-SUFFIX,ucsf.edu,🇺🇸跨订阅-美国"
+  - "DOMAIN-SUFFIX,ks.uiuc.edu,🇺🇸跨订阅-美国"
+  - "DOMAIN-SUFFIX,pubs.rsc.org,🇺🇸跨订阅-美国"
+  - "DOMAIN-SUFFIX,rosettacommons.org,🇺🇸跨订阅-美国"
+
+  # ===== 2. 直连例外（放在代理规则之前）=====
+  - "DOMAIN-SUFFIX,jianguoyun.com,DIRECT"
+
+  # ===== 3. 学术 / 文献 / 出版 =====
+  - "DOMAIN-SUFFIX,biorxiv.org,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,elifesciences.org,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,ebi.ac.uk,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,ethz.ch,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,jhu.edu,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,msu.edu,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,ncsu.edu,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,scripps.edu,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,uthct.edu,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,uu.nl,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,polizzilab.org,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,imagej.net,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,rcsb.org,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,figshare.com,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,chem.libretexts.org,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,sciencedirect.com,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,arxiv.org,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,biorender.com,🌐跨订阅-手动选择"
+
+  # ===== 4. AI / 科研计算 =====
+  - "DOMAIN-SUFFIX,alphafoldserver.com,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,evolutionaryscale.ai,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,huggingface.co,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,dify.ai,🌐跨订阅-手动选择"
+
+  # ===== 5. 开发 / 包管理 / 工具 =====
+  - "DOMAIN-SUFFIX,github.com,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,pypi.org,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,pytorch.org,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,plotly.com,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,docker.io,🌐跨订阅-手动选择"
+  - "DOMAIN,deb.debian.org,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,brew.sh,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,formulae.brew.sh,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,jsdata.org,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,typesafe.ai,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,obsidian.md,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,openbb.co,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,tradingview.com,🌐跨订阅-手动选择"
+
+  # ===== 6. 文献获取（域名常变，按关键字兜住）=====
+  - "DOMAIN-SUFFIX,libgen.is,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,library.lol,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,annas-archive.org,🌐跨订阅-手动选择"
+  - "DOMAIN-KEYWORD,libgen,🌐跨订阅-手动选择"
+  - "DOMAIN-KEYWORD,zlibrary,🌐跨订阅-手动选择"
+  - "DOMAIN-KEYWORD,evolutionary-scale,🌐跨订阅-手动选择"
+
+  # ===== 7. 游戏平台 =====
+  - "DOMAIN-SUFFIX,battle.net,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,battlenet.com.cn,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,blizzard.com,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,blizzard.cn,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,blzstatic.cn,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,steampowered.com,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,steamstatic.com,🌐跨订阅-手动选择"
+
+  # ===== 8. 外设 / 其他站点 =====
+  - "DOMAIN-SUFFIX,logitech.io,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,logi.com,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,logitechg.com,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,reddit.com,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,openstreetmap.org,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,eastmoney.com,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,google.com,🌐跨订阅-手动选择"
+
+  # ===== 9. 机场自有域名（换机场后删掉即可，留着也无害）=====
+  - "DOMAIN-SUFFIX,haita.io,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,flyingbird.pro,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,heiziv.flyb-aff01.com,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,dg1.top,🌐跨订阅-手动选择"
+
+  # ===== 10. 网易云音乐：直连（原「163.com 走代理」段已作废）=====
+  # 这一段以前是 163.com / netease.com → 代理。它在订阅自带的
+  # `DOMAIN-SUFFIX,163.com,DIRECT` 之前命中，等于把整片网易推到海外出口 ——
+  # 网易云音乐于是灰歌 / 加载失败 / 提示「由于版权限制无法播放」。
+  # 客户端要同时访问接口、封面、音频三套域名，漏一个就出问题，故整片放行：
+  - "DOMAIN-SUFFIX,music.163.com,DIRECT"     # 接口 / 网页 / clientlog / apm
+  - "DOMAIN-SUFFIX,music.126.net,DIRECT"     # 音频 CDN：p1/p2/m701/m801.music.126.net
+  - "DOMAIN-SUFFIX,126.net,DIRECT"           # 网易 CDN 总域（音频 + 图片）
+  - "DOMAIN-SUFFIX,127.net,DIRECT"           # NOS 头像 / 图床
+  - "DOMAIN-SUFFIX,163yun.com,DIRECT"        # 网易云 / NOS
+  - "DOMAIN-SUFFIX,163.com,DIRECT"           # 网易邮箱、新闻等同族站点（本来就该直连）
+  - "DOMAIN-SUFFIX,netease.com,DIRECT"
+
+  # ===================================================================
+  # 11. 地域确定性：GeoIP（目标 IP 归属，MaxMind 判定，与订阅无关）
+  # ===================================================================
+  - "GEOIP,LAN,DIRECT,no-resolve"
+  - "GEOIP,CN,DIRECT"
+
+  # —— 可选：按目标国就近出口。启用后，命中该国 IP 的连接会走上面同名的
+  #    地区组（会盖过订阅自己的「苹果服务 / 微软服务 / Netflix」等细分规则），
+  #    想去掉注释先确认这个副作用能接受。
+  # - "GEOIP,US,🇺🇸跨订阅-美国"
+  # - "GEOIP,JP,🇯🇵跨订阅-日本"
+  # - "GEOIP,HK,🇭🇰跨订阅-香港"
+  # - "GEOIP,SG,🇸🇬跨订阅-新加坡"
+  # - "GEOIP,TW,🇹🇼跨订阅-台湾"
+  # - "GEOIP,KR,🇰🇷跨订阅-韩国"
+  # - "GEOIP,GB,🇬🇧跨订阅-英国"

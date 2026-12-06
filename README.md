@@ -210,4 +210,5 @@ systemd/                    单元模板（{{ROOT}} 占位）
 docs/architecture.md        为什么这样分层
 docs/operations.md          日常操作与故障处理
 docs/legacy/                历史迁移期的一次性工具（路径按当时环境，需改）
+stash/                      独立的 Stash（macOS / iOS）覆写部署流程，见 stash/README.md
 ```

@@ -1,0 +1,66 @@
+# =====================================================================
+# Stash 覆写模板：Claude Code 专属出口
+# 用法：复制为 ClaudeCode.stoverride，替换下方 «...» 占位符为你的真实中转节点信息，
+#       放入 iCloud Drive 的 Stash/override 目录并在 Stash 中启用。
+#       （ClaudeCode.stoverride 已在 .gitignore 中排除，切勿将真实凭据提交到仓库）
+# 依赖 addons_通用分流.stoverride 里的「🇺🇸跨订阅-美国」等节点组（地区组同一套 filter）
+# =====================================================================
+name: Claude Code 专属出口
+desc: 自建节点 custom-CC 经「🛫跨订阅-CC 拨号」组（排除大陆/香港节点，测速目标即 CC 中转）拨号；Claude / Stripe 固定走美国长效 IP
+
+# =====================================================================
+# 1. Claude Code 节点（custom- 前缀：会被所有跨订阅组的 filter 排除）
+# =====================================================================
+proxies:
+  - name: "custom-CC-endpoint"
+    type: socks5
+    server: "«your-socks5-host»"
+    port: 443
+    username: "«your-username»"
+    password: "«your-password»"
+    udp: false
+    # 该节点不能直连：服务端按来源 IP 拒绝大陆地址（"Mainland China IP banned"），
+    # 香港节点也不行（实测握手即被断）。拨号统一交给「🛫跨订阅-CC 拨号」组。
+    dialer-proxy: "🛫跨订阅-CC 拨号"
+    # 这个数字要反映真实出口体验：经 CC 隧道访问 Claude 的延迟
+    benchmark-url: "https://api.anthropic.com/"
+    benchmark-timeout: 8
+
+# =====================================================================
+# 2. 出口组：单成员，不降级（宁断不漂）
+# =====================================================================
+proxy-groups:
+  - name: "🇺🇸跨订阅-Cliproxy 美国长效 IP"
+    type: select
+    proxies:
+      - "custom-CC-endpoint"
+
+# =====================================================================
+# 2b. 拨号组：非大陆、非香港节点一起向 CC 中转测速，谁到 CC 最快就用谁拨号
+#     排除：custom- 自建节点（否则 dialer 指回自己成环）、中国/回国/CN 节点、
+#           香港/HK 节点（实测拨到 CC 会被断），以及 DIRECT / REJECT / GLOBAL
+#           这类纯大写内置策略。
+# =====================================================================
+  - name: "🛫跨订阅-CC 拨号"
+    type: url-test
+    include-all: true
+    filter: '^(?:[^cC中回香H]|c[^u]|cu[^s]|cus[^t]|cust[^o]|custo[^m]|C[^N]|中[^国]|回[^国]|香[^港]|H[^K]).*[^A-Z-]'
+    url: "http://«your-socks5-host»:443"
+    interval: 300
+    tolerance: 50
+    lazy: false
+
+# =====================================================================
+# 3. 规则（覆写里的数组前插到订阅规则之前）
+# =====================================================================
+rules:
+  # —— Claude 专属出口 ——
+  - "DOMAIN-SUFFIX,anthropic.com,🇺🇸跨订阅-Cliproxy 美国长效 IP"
+  - "DOMAIN-SUFFIX,claude.ai,🇺🇸跨订阅-Cliproxy 美国长效 IP"
+  - "DOMAIN-SUFFIX,claude.com,🇺🇸跨订阅-Cliproxy 美国长效 IP"
+  - "DOMAIN-SUFFIX,claudeusercontent.com,🇺🇸跨订阅-Cliproxy 美国长效 IP"
+
+  # —— 结账/支付组件：Stripe 按客户端 IP 判定币种，必须同出口 ——
+  - "DOMAIN-SUFFIX,stripe.com,🇺🇸跨订阅-Cliproxy 美国长效 IP"
+  - "DOMAIN-SUFFIX,stripe.network,🇺🇸跨订阅-Cliproxy 美国长效 IP"
+  - "DOMAIN-SUFFIX,stripecdn.com,🇺🇸跨订阅-Cliproxy 美国长效 IP"
