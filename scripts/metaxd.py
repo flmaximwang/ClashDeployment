@@ -35,7 +35,6 @@ DNS_PORT = int(os.environ.get('METAXD_DNS_PORT', '1053'))
 
 # Merge 只负责这三段，其余运行时设置留在 merge-base.yaml，节点与选择留在各机器。
 MERGE_KEYS = ('rules', 'rule-providers', 'proxy-groups')
-REGION_FILTER_HINT = 'use'          # 具备 use 的组由 provider 供节点，是本库要核验的地区组
 
 OPENER = build_opener(ProxyHandler({}))
 
@@ -164,9 +163,34 @@ def provider_nodes(provider='active') -> list:
     )
 
 
+def all_outbound_nodes(config: dict | None = None) -> tuple[set[str], dict[str, int]]:
+    """收集当前激活配置中全部出站节点（proxy-providers 与内联 proxies 的并集）及各来源计数。"""
+    actual = config if config is not None else running_config()
+    provider_names = sorted((actual.get('proxy-providers') or {}).keys())
+    inline = [
+        proxy['name']
+        for proxy in (actual.get('proxies') or [])
+        if isinstance(proxy, dict) and proxy.get('name')
+    ]
+    if not provider_names and not inline:
+        raise RuntimeError('运行配置里没有任何 proxy-providers 或 proxies')
+    nodes: set[str] = set()
+    counts: dict[str, int] = {}
+    for name in provider_names:
+        entries = provider_nodes(name)
+        counts[name] = len(entries)
+        nodes.update(node['name'] for node in entries)
+    if inline:
+        counts['inline'] = len(inline)
+        nodes.update(inline)
+    return nodes, counts
+
+
 def all_provider_nodes(providers=None) -> tuple[set[str], dict[str, int]]:
-    """收集所有已配置 HTTP provider 的节点并集，以及每个 provider 的节点计数。"""
-    names = sorted(providers) if providers is not None else sorted(running_config().get('proxy-providers', {}))
+    """兼容旧调用：收集指定或全部 proxy-providers 的节点并集。"""
+    if providers is None:
+        return all_outbound_nodes()
+    names = sorted(providers)
     if not names:
         raise RuntimeError('运行配置里没有任何 proxy-providers')
     nodes: set[str] = set()
@@ -218,11 +242,16 @@ def container_running() -> bool:
 
 
 def provider_groups(config: dict) -> list:
-    return [group for group in config['proxy-groups'] if group.get('use')]
+    """所有动态吸纳机场节点的策略组（include-all / include-all-providers / use，不含 GLOBAL）。"""
+    return [
+        group for group in config['proxy-groups']
+        if group.get('name') != 'GLOBAL'
+        and (group.get('use') or group.get('include-all') or group.get('include-all-providers'))
+    ]
 
 
-def verify(candidate: dict, traffic=True, expected_providers=None) -> dict:
-    """结构 + 行为验收：规则、规则集、地区组、provider 节点，必要时探测真实出口。"""
+def verify(candidate: dict, traffic=True) -> dict:
+    """结构 + 行为验收：规则、规则集、地区组、节点池，必要时探测真实出口。"""
     wait_for(lambda: clash('/version'), '内核 API 不可用')
     active = active_profile()
     actual = running_config()
@@ -230,24 +259,18 @@ def verify(candidate: dict, traffic=True, expected_providers=None) -> dict:
         if actual.get(key) != candidate.get(key):
             raise RuntimeError(f'{key} 与期望不一致')
 
-    configured = set(actual.get('proxy-providers', {}))
-    if not configured:
-        raise RuntimeError('运行配置里没有任何 proxy-providers')
-    if expected_providers is not None and configured != set(expected_providers):
-        raise RuntimeError(
-            f'生效 proxy-providers {sorted(configured)} 与期望 {sorted(expected_providers)} 不一致'
-        )
+    configured = set(actual.get('proxy-providers') or {})
     referenced = {u for group in provider_groups(candidate) for u in (group.get('use') or [])}
     if not referenced <= configured:
         raise RuntimeError(
             f'策略组引用了未定义的 provider：{sorted(referenced - configured)}'
         )
 
-    nodes, per_provider = all_provider_nodes(configured)
+    nodes, per_source = all_outbound_nodes(actual)
     proxies = clash('/proxies')['proxies']
     summary = {
         'profile': active['name'],
-        'providers': per_provider,
+        'providers': per_source,
         'nodes': len(nodes),
         'groups': len(candidate['proxy-groups']),
     }
@@ -258,7 +281,7 @@ def verify(candidate: dict, traffic=True, expected_providers=None) -> dict:
             raise RuntimeError(f'策略组「{group["name"]}」未加载')
         members = live.get('all') or []
         if not members or not set(members) <= nodes:
-            raise RuntimeError(f'策略组「{group["name"]}」成员不是本机 provider 的节点')
+            raise RuntimeError(f'策略组「{group["name"]}」成员不是本机节点池中的节点')
         if group.get('type') == 'url-test' and live.get('type') != 'URLTest':
             raise RuntimeError(f'策略组「{group["name"]}」类型不是 URLTest')
         region_sizes.append(len(members))

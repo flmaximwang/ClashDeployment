@@ -12,7 +12,6 @@
 from __future__ import annotations
 
 import argparse
-import copy
 import json
 import os
 import re
@@ -29,8 +28,6 @@ import metaxd
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_DIR = REPO_ROOT / 'config'
 UNITS_DIR = REPO_ROOT / 'systemd'
-PROVIDERS_FILE = CONFIG_DIR / 'providers.yaml'
-POOL_PROFILE_NAME = os.environ.get('METAXD_POOL_NAME', '机场订阅池')
 
 IMAGE = os.environ.get(
     'METAXD_IMAGE',
@@ -136,17 +133,23 @@ def check_shared(shared) -> None:
     if not (isinstance(groups, list) and groups and all(isinstance(g, dict) and 'name' in g for g in groups)):
         raise RuntimeError('proxy-groups 必须是带 name 的映射列表')
     named = {group['name'] for group in groups}
-    providers_used = set()
+    dynamic_groups = 0
     for group in groups:
         for target in group.get('proxies') or []:
             if target in ('DIRECT', 'REJECT', 'REJECT-DROP', 'PASS', 'COMPATIBLE') or target in named:
                 continue
             raise RuntimeError(f'策略组「{group["name"]}」引用了未定义的组「{target}」')
-        # `use` 指向基础配置里的 provider：不写 filter = 取该 provider 全部节点，是合法写法。
+        # 策略组通过 include-all / include-all-providers（或兼容旧写法 use）动态吸纳节点。
         if group.get('use') is not None:
             if not (isinstance(group['use'], list) and group['use'] and all(isinstance(u, str) for u in group['use'])):
                 raise RuntimeError(f'策略组「{group["name"]}」的 use 必须是非空字符串列表')
-            providers_used.update(group['use'])
+        for flag in ('include-all', 'include-all-providers'):
+            if group.get(flag) is not None and not isinstance(group[flag], bool):
+                raise RuntimeError(f'策略组「{group["name"]}」的 {flag} 必须是布尔值')
+        if group['name'] != 'GLOBAL' and (
+            group.get('include-all') or group.get('include-all-providers') or group.get('use')
+        ):
+            dynamic_groups += 1
         if group.get('filter') is not None:
             try:
                 re.compile(group['filter'])
@@ -156,50 +159,14 @@ def check_shared(shared) -> None:
             raise RuntimeError(f'测速组「{group["name"]}」缺少 url')
         if group.get('type') not in ('select', 'url-test', 'fallback', 'load-balance', 'relay'):
             raise RuntimeError(f'策略组「{group["name"]}」类型「{group.get("type")}」不受支持')
-    if providers_used != {'active'}:
-        raise RuntimeError(f'use 只能引用本机的 active provider，实际为 {sorted(providers_used)}')
+    if dynamic_groups == 0:
+        raise RuntimeError('proxy-groups 中没有任何策略组通过 include-all / include-all-providers / use 吸纳节点')
     for rule in rules:
         target = rule_target(rule)
         if target in ('DIRECT', 'REJECT', 'REJECT-DROP', 'PASS') or target == 'GLOBAL':
             continue
         if target not in named:
             raise RuntimeError(f'规则指向未定义的策略组「{target}」：{rule}')
-
-
-def load_providers() -> dict | None:
-    """读取本机平等订阅清单 config/providers.yaml（不存在则返回 None，退回单机场模式）。"""
-    if not PROVIDERS_FILE.exists():
-        return None
-    doc = metaxd.load_file(PROVIDERS_FILE)
-    if not isinstance(doc, dict) or not isinstance(doc.get('proxy-providers'), dict) or not doc['proxy-providers']:
-        raise RuntimeError(f'{PROVIDERS_FILE} 必须包含非空 proxy-providers 映射')
-    providers = {}
-    for name, cfg in doc['proxy-providers'].items():
-        if not isinstance(name, str) or not name.strip():
-            raise RuntimeError(f'{PROVIDERS_FILE} 中存在非法的 provider 名称')
-        if not isinstance(cfg, dict) or not cfg.get('type'):
-            raise RuntimeError(f'{PROVIDERS_FILE} 中 provider「{name}」缺少 type')
-        providers[name] = cfg
-    return providers
-
-
-def expand_shared(shared: dict, provider_names: list[str] | None) -> dict:
-    """把 shared-rules.yaml 中的占位引用 `active` 展开为本机所有 provider 的并集。"""
-    if not provider_names:
-        return shared
-    groups = copy.deepcopy(shared['proxy-groups'])
-    for group in groups:
-        use = group.get('use')
-        if not use:
-            continue
-        expanded: list[str] = []
-        for item in use:
-            targets = provider_names if item == 'active' else [item]
-            for name in targets:
-                if name not in expanded:
-                    expanded.append(name)
-        group['use'] = expanded
-    return shared | {'proxy-groups': groups}
 
 
 # --------------------------------------------------------------------------- install
@@ -245,17 +212,15 @@ def install(args) -> None:
         commit = 'local-snapshot'
         log(f'拉取 GitHub 失败（{error}），改用仓库内快照')
 
-    providers = load_providers()
-    if providers:
-        provider_names = list(providers.keys())
-        base_name = args.airport_name or POOL_PROFILE_NAME
-        base_doc = {'proxy-providers': providers}
-        expected_shared = expand_shared(shared, provider_names)
-        merge = desired_merge(shared, provider_names)
-        expected_providers = set(provider_names)
+    merge = desired_merge(shared)
+    if args.pool_file:
+        base_doc = metaxd.load_file(Path(args.pool_file))
+        if not isinstance(base_doc, dict) or not (base_doc.get('proxy-providers') or base_doc.get('proxies')):
+            raise SystemExit(f'{args.pool_file} 必须包含非空 proxy-providers 或 proxies')
+        base_name = args.airport_name or Path(args.pool_file).stem
     else:
         if not args.airport_name or not args.airport_url:
-            raise SystemExit('未找到 config/providers.yaml 时，必须提供 --airport-name 和 --airport-url')
+            raise SystemExit('未指定 --pool-file 时，必须提供 --airport-name 和 --airport-url')
         base_name = args.airport_name
         provider = {
             'type': 'http',
@@ -264,12 +229,9 @@ def install(args) -> None:
             'interval': int(args.airport_interval),
             'proxy': 'DIRECT',
             'header': {'User-Agent': ['mihomo/1.19.33']},
-            'health-check': {'enable': True, 'url': 'https://www.gstatic.com/generate_204', 'interval': 60},
+            'health-check': {'enable': True, 'url': 'https://www.google.com/generate_204', 'interval': 60},
         }
         base_doc = {'proxy-providers': {'active': provider}}
-        expected_shared = shared
-        merge = desired_merge(shared)
-        expected_providers = {'active'}
 
     metaxd.validate(merge | base_doc)
     log('候选 Merge 通过 mihomo -t 校验')
@@ -283,8 +245,8 @@ def install(args) -> None:
     save_profile(base_name, 'local', base_doc)
     metaxd.activate(metaxd.airport_profile(base_name)['id'])
 
-    metaxd.all_provider_nodes(expected_providers)
-    summary = metaxd.verify(expected_shared, traffic=not args.skip_traffic, expected_providers=expected_providers)
+    metaxd.all_outbound_nodes(base_doc)
+    summary = metaxd.verify(shared, traffic=not args.skip_traffic)
     metaxd.save_state(metaxd.snapshot())
     write_state_file(base_name, merge_id, args.repo)
 
@@ -302,8 +264,6 @@ def install_files() -> None:
         (CONFIG_DIR / 'merge-base.yaml', metaxd.ROOT / 'config' / 'merge-base.yaml', 0o644),
         (CONFIG_DIR / 'shared-rules.yaml', metaxd.ROOT / 'config' / 'shared-rules.yaml', 0o644),
     ]
-    if PROVIDERS_FILE.exists():
-        items.append((PROVIDERS_FILE, metaxd.ROOT / 'config' / 'providers.yaml', 0o600))
     for source, target, mode in items:
         if source.resolve() == target.resolve():
             continue
@@ -367,8 +327,8 @@ def install_units() -> None:
 
 # --------------------------------------------------------------------------- sync
 
-def desired_merge(shared: dict, provider_names: list[str] | None = None) -> dict:
-    return metaxd.load_file(CONFIG_DIR / 'merge-base.yaml') | expand_shared(shared, provider_names)
+def desired_merge(shared: dict) -> dict:
+    return metaxd.load_file(CONFIG_DIR / 'merge-base.yaml') | shared
 
 
 def sync(args) -> None:
@@ -377,87 +337,52 @@ def sync(args) -> None:
     if not repo:
         raise SystemExit('缺少 --repo owner/name（或 install 时用 --repo 写进 deployment.json）')
     shared, commit = fetch_shared(repo)
-    providers = load_providers()
-    provider_names = list(providers.keys()) if providers else None
-    expected_shared = expand_shared(shared, provider_names)
-    expected_merge = desired_merge(shared, provider_names)
-    expected_providers = set(provider_names) if provider_names else {'active'}
+    expected_merge = desired_merge(shared)
 
     current = metaxd.load_yaml(metaxd.read_merge())
     running = metaxd.running_config()
     prev_active = metaxd.active_profile()
 
-    merge_ok = all(
-        current.get(key) == expected_shared[key] and running.get(key) == expected_shared[key]
+    if all(
+        current.get(key) == shared[key] and running.get(key) == shared[key]
         for key in metaxd.MERGE_KEYS
-    )
-    providers_ok = True
-    if providers:
-        providers_ok = (
-            prev_active['name'] == POOL_PROFILE_NAME
-            and running.get('proxy-providers') == providers
-        )
-
-    if merge_ok and providers_ok:
-        metaxd.verify(expected_shared, traffic=False, expected_providers=expected_providers)
+    ):
+        metaxd.verify(shared, traffic=False)
         log(f'GitHub {commit}：覆写与生产一致，无需写入')
         return
 
-    if providers:
-        candidate = (running | expected_merge) | {'proxy-providers': providers}
-    else:
-        candidate = running | expected_merge
+    candidate = running | expected_merge
     metaxd.validate(candidate)
 
     snapshot_path = metaxd.ROOT / 'merge-before-last-sync.yaml'
     write(snapshot_path, metaxd.read_merge())
-    prev_pool_content = None
-    if providers:
-        existing_pool = [p for p in metaxd.profiles() if p['type'] == 'local' and p['name'] == POOL_PROFILE_NAME]
-        if existing_pool:
-            pool_resp = metaxd.control('/profiles/' + existing_pool[0]['id'])
-            prev_pool_content = pool_resp['content'] if isinstance(pool_resp, dict) else None
     selection = metaxd.snapshot()
 
     try:
         metaxd.write_merge(expected_merge)
-        if providers:
-            save_profile(POOL_PROFILE_NAME, 'local', {'proxy-providers': providers})
-            target_id = metaxd.airport_profile(POOL_PROFILE_NAME)['id']
-            metaxd.activate(target_id)
-        else:
-            if metaxd.active_profile()['id'] != prev_active['id']:
-                raise RuntimeError('写入期间激活配置发生变化')
-            metaxd.activate(prev_active['id'])
+        if metaxd.active_profile()['id'] != prev_active['id']:
+            raise RuntimeError('写入期间激活配置发生变化')
+        metaxd.activate(prev_active['id'])
         applied = metaxd.running_config()
         for key in metaxd.MERGE_KEYS:
-            if applied.get(key) != expected_shared[key]:
+            if applied.get(key) != shared[key]:
                 raise RuntimeError(f'重新激活后 {key} 与期望不一致')
-        if providers and applied.get('proxy-providers') != providers:
-            raise RuntimeError('重新激活后 proxy-providers 与 providers.yaml 不一致')
-        metaxd.all_provider_nodes(expected_providers)
-        summary = metaxd.verify(expected_shared, traffic=not args.skip_traffic, expected_providers=expected_providers)
+        metaxd.all_outbound_nodes(applied)
+        summary = metaxd.verify(shared, traffic=not args.skip_traffic)
         metaxd.restore(selection)
     except Exception:
-        _rollback(snapshot_path, running, prev_active['id'], prev_pool_content)
+        _rollback(snapshot_path, running, prev_active['id'])
         raise
 
-    if providers and deployment.get('airport') != POOL_PROFILE_NAME:
-        write_state_file(POOL_PROFILE_NAME, metaxd.merge_profile()['id'], repo)
     metaxd.save_state(metaxd.snapshot())
     log(json.dumps(summary | {'github': commit}, ensure_ascii=False, indent=2))
 
 
-def _rollback(snapshot_path: Path, running: dict, prev_active_id: str | None = None,
-              prev_pool_content: str | None = None) -> None:
+def _rollback(snapshot_path: Path, running: dict, prev_active_id: str | None = None) -> None:
     if not snapshot_path.exists():
         return
     log('同步失败，回滚到上一份 Merge')
     metaxd.write_merge(metaxd.load_yaml(snapshot_path.read_text()))
-    if prev_pool_content is not None:
-        existing_pool = [p for p in metaxd.profiles() if p['type'] == 'local' and p['name'] == POOL_PROFILE_NAME]
-        if existing_pool:
-            metaxd.control('/profiles/' + existing_pool[0]['id'], 'PUT', {'content': prev_pool_content})
     target_id = prev_active_id or metaxd.active_profile()['id']
     metaxd.activate(target_id)
     metaxd.verify(running, traffic=False)
@@ -483,7 +408,7 @@ def status(args) -> None:
     running = metaxd.running_config()
     merge = metaxd.load_yaml(metaxd.read_merge())
     drift = [key for key in metaxd.MERGE_KEYS if merge.get(key) != running.get(key)]
-    nodes, per_provider = metaxd.all_provider_nodes()
+    nodes, per_provider = metaxd.all_outbound_nodes(running)
     report = {
         'container': container,
         'active_profile': metaxd.active_profile()['name'],
@@ -507,8 +432,9 @@ def main() -> int:
 
     p = sub.add_parser('install', help='首次装机')
     p.add_argument('--secret', required=True, help='内核 secret（CLASH_SECRET）')
-    p.add_argument('--airport-name', help='基础配置显示名（有 config/providers.yaml 时默认「机场订阅池」）')
-    p.add_argument('--airport-url', help='单机场订阅 URL（已准备 config/providers.yaml 时可省）')
+    p.add_argument('--airport-name', help='基础配置显示名（使用 --pool-file 时默认取文件名）')
+    p.add_argument('--airport-url', help='单机场订阅 URL（使用 --pool-file 时可省）')
+    p.add_argument('--pool-file', help='多机场订阅池 YAML 路径（导入为初始基础配置）')
     p.add_argument('--airport-interval', default='21600', help='订阅刷新秒数，默认 6 小时')
     p.add_argument('--mihomo-bin', default='/opt/mihomo/mihomo', help='宿主机 mihomo 二进制')
     p.add_argument('--mihomo-path', default='/data/mihomo', help='容器内二进制路径')

@@ -6446,8 +6446,7 @@ proxy-groups:
 - name: 手动选择
   icon: https://cdn.jsdelivr.net/gh/shindgewongxj/WHATSINStash@master/icon/select.png
   type: select
-  use:
-  - active
+  include-all: true
 - name: 静态资源
   icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Cloudflare.png
   type: select
@@ -6760,8 +6759,7 @@ proxy-groups:
 - name: 香港节点
   icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Hong_Kong.png
   type: url-test
-  use:
-  - active
+  include-all: true
   filter: 🇭🇰|香港|Hong Kong|\|HK\|
   url: https://cp.cloudflare.com
   interval: 60
@@ -6769,8 +6767,7 @@ proxy-groups:
 - name: 台湾节点
   icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Taiwan.png
   type: url-test
-  use:
-  - active
+  include-all: true
   filter: 🇹🇼|台湾|台灣|\|TW\|
   url: https://cp.cloudflare.com
   interval: 60
@@ -6778,8 +6775,7 @@ proxy-groups:
 - name: 新加坡节点
   icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Singapore.png
   type: url-test
-  use:
-  - active
+  include-all: true
   filter: 🇸🇬|新加坡|狮城|\|SG\|
   url: https://cp.cloudflare.com
   interval: 60
@@ -6787,8 +6783,7 @@ proxy-groups:
 - name: 日本节点
   icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Japan.png
   type: url-test
-  use:
-  - active
+  include-all: true
   filter: 🇯🇵|日本|东京|東京|\|JP\|
   url: https://cp.cloudflare.com
   interval: 60
@@ -6796,8 +6791,7 @@ proxy-groups:
 - name: 美国节点
   icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/United_States.png
   type: url-test
-  use:
-  - active
+  include-all: true
   filter: 🇺🇸|🇺🇲|美国|美國|\|US\|
   url: https://cp.cloudflare.com
   interval: 60

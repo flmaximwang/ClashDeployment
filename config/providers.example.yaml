@@ -1,10 +1,10 @@
-# 本机多机场订阅清单示例：复制为 config/providers.yaml（chmod 600，已加入 .gitignore，绝不入库）
+# 多机场订阅池 Profile 模板（在 MetaCubeXD 面板「配置文件」页新建 Local 配置时直接粘贴，或装机时用 --pool-file 导入）
 #
-# 所有订阅地位完全平等，无主次之分：
-# - metaxdctl.py sync 会把这里的全部条目写入基础配置「机场订阅池」
-# - 自动把 shared-rules.yaml 策略组里的 use: [active] 展开为这里所有 provider 的并集
-# - 增减机场或更换链接：直接编辑 config/providers.yaml 后运行一次 metaxdctl.py sync
-# - 若本机不存在 config/providers.yaml，脚本自动退回单机场模式（使用面板当前激活的 active 配置）
+# 说明：
+# - 规则与地区组已改用 Mihomo 原生 `include-all: true`，自动吸纳当前激活配置里的全部机场节点
+# - 你可以在 MetaCubeXD 面板里新建多个池（例如「机场订阅池 1」「机场订阅池 2」「单机场备用」），随时在 UI 一键切换
+# - 每个池里的 provider 名称与数量完全自由（1 家、2 家、N 家均可）；不同池复用同一家机场时把 path 写成相同路径即可共享缓存
+# - 定时 sync 只更新 Merge（自管规则与地区策略），不会切走你当前选中的订阅池
 
 proxy-providers:
   airport_a:

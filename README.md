@@ -13,13 +13,12 @@
 ```
 一台机器
 ├── 容器 metacubexd-prod            ghcr.io/metacubex/metacubexd-server（digest 固定）
-│   ├── 基础配置（一个机场）          proxy-providers.active → 机场订阅
+│   ├── 基础配置（可建多个订阅池）     proxy-providers（1~N 家机场）或远程订阅，面板随时切换
 │   └── Merge「自管规则与地区策略」     rules / rule-providers / proxy-groups     ← GitHub
 └── /opt/metacubexd-prod
     ├── runtime.env                 CONTROL_TOKEN / CLASH_SECRET / MIHOMO_BIN / TZ（0600）
     ├── deployment.json             airport / merge_id / repo
     ├── config/merge-base.yaml      运行时设置（DNS、sniffer、TUN、CORS…）
-    ├── config/providers.yaml       本机多机场平等订阅清单（可选，0600，绝不入库）
     ├── config/shared-rules.yaml    覆写快照（GitHub 拉不到时的兜底）
     ├── scripts/metaxd.py           公共库：控制面、内核面、校验
     ├── scripts/metaxdctl.py        install / sync / status / rollback
@@ -43,7 +42,7 @@
 - 一个 GitHub 仓库，里面有一个 `shared-rules.yaml`，只含 `rules` / `rule-providers` / `proxy-groups` 三段。位置优先取 `config/shared-rules.yaml`，没有则取根目录 `shared-rules.yaml`，所以既可以指本仓库，也可以指一个只放规则的独立仓库。私有仓库需要一个能读它的 token（`GH_TOKEN` / `GITHUB_TOKEN`，或机器上已登录的 `gh`）。公开仓库两者都可以不配。
 - 一个机场订阅 URL。
 
-`shared-rules.yaml` 的校验规则在 `metaxdctl.py:check_shared()` 里，装机与每次同步都会跑：三键齐全、`rules` 非空且唯一的 `MATCH` 收尾、策略组引用的组必须存在、`filter` 必须能编译成正则、`url-test` 组必须有 `url`、`use` 只能引用本机的 `active` provider。
+`shared-rules.yaml` 的校验规则在 `metaxdctl.py:check_shared()` 里，装机与每次同步都会跑：三键齐全、`rules` 非空且唯一的 `MATCH` 收尾、策略组引用的组必须存在、`filter` 必须能编译成正则、`url-test` 组必须有 `url`、且至少有一个非 `GLOBAL` 策略组通过 `include-all` / `include-all-providers` / `use` 动态吸纳节点。
 
 ## 节点是怎么来的
 
@@ -69,56 +68,29 @@ proxy-providers:
 
 - 内核按 `interval` 拉 `url`，把结果落到 `path`。删掉那个文件，下次照样重拉。
 - 从订阅里**只取 `proxies` 段**，机场给的 `rules`、`proxy-groups`、`dns` 全部丢弃——这就是「机场只提供节点」的实现方式。
-- 策略组用 `use: [active]` 引用它，节点换了，组的成员自动跟着换，配置一个字都不用改。
-- 面板 `/providers/proxies` 里 `active` 的 `vehicleType` 是 `HTTP`、`updatedAt` 是最后拉取时间；其余条目是策略组，`vehicleType` 显示 `Compatible`。
+- 策略组用 Mihomo 原生的 **`include-all: true`** 动态吸纳当前激活配置中的全部节点（不论它包含 1 家还是 N 家 `proxy-providers`，也不挑 provider 名字，甚至直接导入普通远程订阅也兼容）。节点换了、切池了，组的成员自动跟着换，规则配置一个字都不用改。
+- 面板 `/providers/proxies` 里各 HTTP provider 的 `vehicleType` 是 `HTTP`、`updatedAt` 是最后拉取时间；其余条目是策略组，`vehicleType` 显示 `Compatible`。
 
 不必等 6 小时就能刷新：
 
 ```bash
-# 面板里 provider 页面点刷新，或直接调内核 API（path 留空表示按原 URL 重拉）
-curl -X PUT http://127.0.0.1:9090/providers/proxies/active \
-     -H "Authorization: Bearer $CLASH_SECRET"
+# 面板里 provider 页面点刷新，或直接调内核 API（将 <name> 换为对应 provider 名）
+curl -X PUT http://127.0.0.1:9090/providers/proxies/<name> \
+     -H "Authorization: Bearer ***"
 ```
 
-换机场 = 换这个 `url`（`install --force --airport-url ...`），规则、策略组、节点选择都不受影响。
+### 多机场订阅池 & 面板一键切换
 
-### 多机场平等并集模式（可选）
+因为 `shared-rules.yaml` 使用 `include-all: true` 而不硬编码任何 provider 名字，你可以直接在 MetaCubeXD 面板的「配置文件」页创建任意多个基础配置（参考 `config/providers.example.yaml`）：
 
-如果一台机器要同时聚合多家机场（互为高可用、地区组混合测速），只需要在本机放一份 `config/providers.yaml`（权限 `0600`，已在 `.gitignore` 中，参考 `config/providers.example.yaml`）：
+- `机场订阅池 1`：包含 `renzhe` + `mojie` 两个 `proxy-providers`（地区组自动混合测速）
+- `机场订阅池 2`：只放单个机场，或另一组多机场组合
+- 或者直接添加一条普通远程订阅链接
 
-```yaml
-proxy-providers:
-  renzhe:
-    type: http
-    url: https://机场A订阅
-    path: ./renzhe.yaml
-    interval: 21600
-    proxy: DIRECT
-    header:
-      User-Agent: [mihomo/1.19.33]
-    health-check:
-      enable: true
-      url: https://www.google.com/generate_204
-      interval: 60
-  mojie:
-    type: http
-    url: https://机场B订阅
-    path: ./mojie.yaml
-    interval: 21600
-    proxy: DIRECT
-    header:
-      User-Agent: [mihomo/1.19.33]
-    health-check:
-      enable: true
-      url: https://www.google.com/generate_204
-      interval: 60
-```
-
-所有订阅地位完全平等，没有主次之分：
-
-- `metaxdctl.py sync` 会把 `config/providers.yaml` 里的全部订阅写入统一的基础配置「机场订阅池」并激活。
-- GitHub 仓库里的 `config/shared-rules.yaml` 保持不变（仍写 `use: [active]` 作为占位符）；`sync` 在本机渲染 Merge 时，自动把 `use: [active]` 展开为 `providers.yaml` 里所有 provider 的并集（如 `use: [renzhe, mojie]`）。
-- 增删机场或更换链接：改完 `config/providers.yaml` 跑一次 `metaxdctl.py sync` 即可收敛；删掉 `config/providers.yaml` 自动退回单机场模式。
+**切换方式**：在 MetaCubeXD「配置文件」页直接点选目标池激活即可，不需要碰命令行：
+- MetaCubeXD 自动把你选中的池与唯一的 Merge（`自管规则与地区策略`）合成并重载 Mihomo。
+- 如果多个池里都用到了同一家机场，把它们的 `path` 写成相同路径（如 `./renzhe.yaml`）即可共享缓存。
+- 每小时的 `metaxdctl.py sync` 只同步 GitHub 覆写，**永远尊重你在面板里当前激活的那个池，不会切走**。
 
 ## 装机
 
@@ -170,9 +142,9 @@ install 做的事，按顺序：
 `verify()` 不只看接口返回码，它检查的是行为：
 
 - Merge 与运行配置的三个键逐段相等。
-- 生效的 `proxy-providers` 与期望一致（单机场模式为 `active`，多机场模式为 `config/providers.yaml` 中的全部 provider）。
-- 每个地区组的成员都是已配置 provider 节点并集的子集。
-- 地区组类型是 `URLTest`，且引用的 provider 均已定义。
+- 当前激活的订阅池至少提供一个可用的 `proxy-providers` 或内联 `proxies`。
+- 每个地区组的成员都是当前激活订阅池节点并集的子集。
+- 地区组类型是 `URLTest`。
 - 规则条数与规则集数量对得上。
 - DNS 同时响应 TCP 与 UDP。
 - 经代理口探测三个出口：Discord gateway、GitHub、gstatic 204。
