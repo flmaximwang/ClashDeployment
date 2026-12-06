@@ -1,0 +1,36 @@
+# 本机多机场订阅清单示例：复制为 config/providers.yaml（chmod 600，已加入 .gitignore，绝不入库）
+#
+# 所有订阅地位完全平等，无主次之分：
+# - metaxdctl.py sync 会把这里的全部条目写入基础配置「机场订阅池」
+# - 自动把 shared-rules.yaml 策略组里的 use: [active] 展开为这里所有 provider 的并集
+# - 增减机场或更换链接：直接编辑 config/providers.yaml 后运行一次 metaxdctl.py sync
+# - 若本机不存在 config/providers.yaml，脚本自动退回单机场模式（使用面板当前激活的 active 配置）
+
+proxy-providers:
+  airport_a:
+    type: http
+    url: https://example.com/subscribe?token=REPLACE_ME_A
+    path: ./airport_a.yaml
+    interval: 21600
+    proxy: DIRECT
+    header:
+      User-Agent:
+        - mihomo/1.19.33
+    health-check:
+      enable: true
+      url: https://www.google.com/generate_204
+      interval: 60
+
+  airport_b:
+    type: http
+    url: https://example.com/subscribe?token=REPLACE_ME_B
+    path: ./airport_b.yaml
+    interval: 21600
+    proxy: DIRECT
+    header:
+      User-Agent:
+        - mihomo/1.19.33
+    health-check:
+      enable: true
+      url: https://www.google.com/generate_204
+      interval: 60

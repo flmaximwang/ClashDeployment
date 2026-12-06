@@ -164,6 +164,20 @@ def provider_nodes(provider='active') -> list:
     )
 
 
+def all_provider_nodes(providers=None) -> tuple[set[str], dict[str, int]]:
+    """收集所有已配置 HTTP provider 的节点并集，以及每个 provider 的节点计数。"""
+    names = sorted(providers) if providers is not None else sorted(running_config().get('proxy-providers', {}))
+    if not names:
+        raise RuntimeError('运行配置里没有任何 proxy-providers')
+    nodes: set[str] = set()
+    counts: dict[str, int] = {}
+    for name in names:
+        entries = provider_nodes(name)
+        counts[name] = len(entries)
+        nodes.update(node['name'] for node in entries)
+    return nodes, counts
+
+
 def validate(candidate: dict) -> None:
     """用真实内核校验完整候选配置。失败只记录诊断，不影响运行中的实例。
 
@@ -207,7 +221,7 @@ def provider_groups(config: dict) -> list:
     return [group for group in config['proxy-groups'] if group.get('use')]
 
 
-def verify(candidate: dict, traffic=True) -> dict:
+def verify(candidate: dict, traffic=True, expected_providers=None) -> dict:
     """结构 + 行为验收：规则、规则集、地区组、provider 节点，必要时探测真实出口。"""
     wait_for(lambda: clash('/version'), '内核 API 不可用')
     active = active_profile()
@@ -215,12 +229,28 @@ def verify(candidate: dict, traffic=True) -> dict:
     for key in MERGE_KEYS:
         if actual.get(key) != candidate.get(key):
             raise RuntimeError(f'{key} 与期望不一致')
-    if set(actual.get('proxy-providers', {})) != {'active'}:
-        raise RuntimeError('基础配置里应当只有一个名为 active 的 provider')
 
-    nodes = {node['name'] for node in provider_nodes()}
+    configured = set(actual.get('proxy-providers', {}))
+    if not configured:
+        raise RuntimeError('运行配置里没有任何 proxy-providers')
+    if expected_providers is not None and configured != set(expected_providers):
+        raise RuntimeError(
+            f'生效 proxy-providers {sorted(configured)} 与期望 {sorted(expected_providers)} 不一致'
+        )
+    referenced = {u for group in provider_groups(candidate) for u in (group.get('use') or [])}
+    if not referenced <= configured:
+        raise RuntimeError(
+            f'策略组引用了未定义的 provider：{sorted(referenced - configured)}'
+        )
+
+    nodes, per_provider = all_provider_nodes(configured)
     proxies = clash('/proxies')['proxies']
-    summary = {'profile': active['name'], 'nodes': len(nodes), 'groups': len(candidate['proxy-groups'])}
+    summary = {
+        'profile': active['name'],
+        'providers': per_provider,
+        'nodes': len(nodes),
+        'groups': len(candidate['proxy-groups']),
+    }
     region_sizes = []
     for group in provider_groups(candidate):
         live = proxies.get(group['name'])

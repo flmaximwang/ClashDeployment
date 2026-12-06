@@ -19,6 +19,7 @@
     ├── runtime.env                 CONTROL_TOKEN / CLASH_SECRET / MIHOMO_BIN / TZ（0600）
     ├── deployment.json             airport / merge_id / repo
     ├── config/merge-base.yaml      运行时设置（DNS、sniffer、TUN、CORS…）
+    ├── config/providers.yaml       本机多机场平等订阅清单（可选，0600，绝不入库）
     ├── config/shared-rules.yaml    覆写快照（GitHub 拉不到时的兜底）
     ├── scripts/metaxd.py           公共库：控制面、内核面、校验
     ├── scripts/metaxdctl.py        install / sync / status / rollback
@@ -81,6 +82,44 @@ curl -X PUT http://127.0.0.1:9090/providers/proxies/active \
 
 换机场 = 换这个 `url`（`install --force --airport-url ...`），规则、策略组、节点选择都不受影响。
 
+### 多机场平等并集模式（可选）
+
+如果一台机器要同时聚合多家机场（互为高可用、地区组混合测速），只需要在本机放一份 `config/providers.yaml`（权限 `0600`，已在 `.gitignore` 中，参考 `config/providers.example.yaml`）：
+
+```yaml
+proxy-providers:
+  renzhe:
+    type: http
+    url: https://机场A订阅
+    path: ./renzhe.yaml
+    interval: 21600
+    proxy: DIRECT
+    header:
+      User-Agent: [mihomo/1.19.33]
+    health-check:
+      enable: true
+      url: https://www.google.com/generate_204
+      interval: 60
+  mojie:
+    type: http
+    url: https://机场B订阅
+    path: ./mojie.yaml
+    interval: 21600
+    proxy: DIRECT
+    header:
+      User-Agent: [mihomo/1.19.33]
+    health-check:
+      enable: true
+      url: https://www.google.com/generate_204
+      interval: 60
+```
+
+所有订阅地位完全平等，没有主次之分：
+
+- `metaxdctl.py sync` 会把 `config/providers.yaml` 里的全部订阅写入统一的基础配置「机场订阅池」并激活。
+- GitHub 仓库里的 `config/shared-rules.yaml` 保持不变（仍写 `use: [active]` 作为占位符）；`sync` 在本机渲染 Merge 时，自动把 `use: [active]` 展开为 `providers.yaml` 里所有 provider 的并集（如 `use: [renzhe, mojie]`）。
+- 增删机场或更换链接：改完 `config/providers.yaml` 跑一次 `metaxdctl.py sync` 即可收敛；删掉 `config/providers.yaml` 自动退回单机场模式。
+
 ## 装机
 
 ```bash
@@ -131,9 +170,9 @@ install 做的事，按顺序：
 `verify()` 不只看接口返回码，它检查的是行为：
 
 - Merge 与运行配置的三个键逐段相等。
-- 只有一个 provider 在用，且就是 `active`。
-- 每个地区组的成员都是该 provider 节点的子集。
-- 地区组类型是 `URLTest`，且 `use: [active]`。
+- 生效的 `proxy-providers` 与期望一致（单机场模式为 `active`，多机场模式为 `config/providers.yaml` 中的全部 provider）。
+- 每个地区组的成员都是已配置 provider 节点并集的子集。
+- 地区组类型是 `URLTest`，且引用的 provider 均已定义。
 - 规则条数与规则集数量对得上。
 - DNS 同时响应 TCP 与 UDP。
 - 经代理口探测三个出口：Discord gateway、GitHub、gstatic 204。
@@ -191,6 +230,7 @@ sudo -E python3 scripts/metaxdctl.py install ... --skip-units
 
 ```
 config/merge-base.yaml      运行时骨架
+config/providers.example.yaml  多机场平等订阅清单示例（复制为 config/providers.yaml 使用）
 config/shared-rules.yaml    覆写快照（兜底）
 scripts/metaxd.py           公共库
 scripts/metaxdctl.py        CLI

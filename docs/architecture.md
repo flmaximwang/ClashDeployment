@@ -53,7 +53,8 @@ proxy-providers:
 - **内核负责拉。** 按 `interval` 自己生成请求、自己写 `path`、自己按 `health-check` 测速。没有外部下载脚本，定时器 `sync` 也不碰它。面板只在 `/providers/proxies` 里显示状态。
 - **只取 `proxies`。** 订阅里的 `rules`、`proxy-groups`、`dns` 全部丢弃。这就是「机场只提供节点」的实现方式，也是为什么不存在「机场规则混进自管规则」这种可能。
 - **组靠引用，不靠复制。** 策略组写 `use: [active]`，节点名换了一轮，组的成员自动跟着换。所以仓库里的 `proxy-groups` 不需要知道任何具体节点名——这是它能跨机器共享的前提。
-- **凭据只在本机。** `url` 里带令牌，所以它只在基础配置里出现；仓库里那份 `shared-rules.yaml` 只引用 provider 的名字 `active`，不含 URL。
+- **凭据只在本机。** `url` 里带令牌，所以它只在基础配置（或本机 `config/providers.yaml`）里出现；仓库里那份 `shared-rules.yaml` 只引用逻辑占位符 `active`，不含 URL。
+- **多机场平等并集。** 如果一台机器存在 `config/providers.yaml`（`0600`，不入库），里面的所有机场订阅地位完全平等：`sync` 把它们统一写入基础配置「机场订阅池」，并在本机渲染 Merge 时把 `shared-rules.yaml` 里的 `use: [active]` 展开为全部 provider 的并集（如 `[renzhe, mojie]`）。没有 `providers.yaml` 的机器自动保持单机场模式，仓库侧完全零感知。
 
 这带来一个必须遵守的约束：**仓库定义的组筛选方式，要能匹配所有机器上 provider 给的节点名。** 某台机器自己留着旧组定义、只更新 provider，面板看起来正常，实际筛选已经和仓库对不上。这也是「本地差异」在这套架构里没有位置的原因。
 

@@ -11,6 +11,8 @@ validation-error.log
 *.log
 
 # 订阅与节点内容（含真实凭据，绝不入库）
+config/providers.yaml
+config/mix-overlay.yaml
 *.sub.yaml
 airport.yaml
 data.yaml

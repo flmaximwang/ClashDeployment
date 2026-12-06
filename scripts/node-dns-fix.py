@@ -9,7 +9,9 @@ merge-base.yaml 与 active.yaml 的 hosts 段兜底，校验后热重载。
 设计约束：
 1. 只动 hosts 段里的这一条，其余配置一律不碰；
 2. 写 active.yaml 前先用容器内 mihomo -t 校验，失败即回滚并重新加载旧配置；
-3. 代理健康且 hosts 已在位时不重载。
+3. 健康探测必须同时满足：选择代理未回落到 DIRECT + 经 7890 能通墙外真实目标
+   （discord.com / google.com，避免 gstatic 直连放行导致假健康）；
+4. 代理健康且 hosts 已在位时不重载；重载后若选择代理停在 DIRECT 则自动切回。
 """
 from __future__ import annotations
 
@@ -19,6 +21,7 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -27,11 +30,18 @@ DATA = ROOT / 'data'
 BASE = ROOT / 'config' / 'merge-base.yaml'
 ACTIVE = DATA / 'active.yaml'
 LOG = ROOT / 'node-dns-fix.log'
+
 HOST = 'xqvtrmzkpnal7.rvenqtmlakxo.com'
 PORTS = (13601, 13600, 14600, 15600, 13026)
 BEGIN = '# --- node-dns-fix begin ---'
 END = '# --- node-dns-fix end ---'
-PROBE_URL = 'https://www.gstatic.com/generate_204'
+SELECTOR_GROUP = '选择代理'
+FALLBACK_TARGETS = ('故障转移', '自动选择', '日本节点', '香港节点')
+# 均为国内直连不可达的真实境外目标，避免 gstatic 直连放行掩盖代理全灭
+PROBE_TARGETS = (
+    ('https://discord.com/api/v10/gateway', 200),
+    ('https://www.google.com/generate_204', 204),
+)
 
 
 def log(message: str) -> None:
@@ -48,24 +58,83 @@ def clash_secret() -> str:
     raise RuntimeError('runtime.env 里没有 CLASH_SECRET')
 
 
+def _mihomo_api(path: str, method: str = 'GET', payload: dict | None = None, timeout: int = 15):
+    headers = {'Authorization': 'Bearer ' + clash_secret()}
+    data = None
+    if payload is not None:
+        data = json.dumps(payload).encode()
+        headers['Content-Type'] = 'application/json'
+    request = urllib.request.Request(
+        'http://127.0.0.1:9090' + path,
+        data=data,
+        headers=headers,
+        method=method,
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        raw = response.read()
+        return json.loads(raw) if raw else None
+
+
+def selector_info(group: str = SELECTOR_GROUP) -> tuple[str | None, list[str]]:
+    try:
+        data = _mihomo_api('/proxies/' + urllib.parse.quote(group, safe=''))
+        if isinstance(data, dict):
+            return data.get('now'), list(data.get('all') or [])
+    except Exception:  # noqa: BLE001
+        pass
+    return None, []
+
+
+def ensure_non_direct(group: str = SELECTOR_GROUP) -> bool:
+    """若主选择组停在 DIRECT，切回首个可用的非 DIRECT 策略组。"""
+    now, options = selector_info(group)
+    if now != 'DIRECT':
+        return False
+    target = next((name for name in FALLBACK_TARGETS if name in options), None)
+    if not target:
+        target = next((name for name in options if name not in ('DIRECT', 'REJECT')), None)
+    if not target:
+        return False
+    try:
+        _mihomo_api(
+            '/proxies/' + urllib.parse.quote(group, safe=''),
+            method='PUT',
+            payload={'name': target},
+        )
+        log(f'检测到 {group} 停在 DIRECT，已自动切回 {target}')
+        return True
+    except Exception as error:  # noqa: BLE001
+        log(f'切回 {group} -> {target} 失败：{error}')
+        return False
+
+
 def proxy_ok(timeout: int = 10) -> bool:
+    now, _ = selector_info()
+    if now == 'DIRECT':
+        return False
     opener = urllib.request.build_opener(
         urllib.request.ProxyHandler({'http': 'http://127.0.0.1:7890', 'https': 'http://127.0.0.1:7890'})
     )
-    try:
-        with opener.open(PROBE_URL, timeout=timeout) as response:
-            return response.status == 204
-    except Exception:  # noqa: BLE001 - 任何失败都视为不通
-        return False
+    for url, expected in PROBE_TARGETS:
+        try:
+            with opener.open(url, timeout=timeout) as response:
+                if response.status == expected:
+                    return True
+        except Exception:  # noqa: BLE001 - 尝试下一个探活目标
+            continue
+    return False
+
+
+HOST_LINE_RE = rf'(?m)^(\s*)[\"\']?{re.escape(HOST)}[\"\']?:\s*([0-9.]+)\s*$'
 
 
 def pinned_ip() -> str | None:
     for path in (BASE, ACTIVE):
         if not path.exists():
             continue
-        match = re.search(rf'(?m)^\s*"{re.escape(HOST)}":\s*([0-9.]+)\s*$', path.read_text(encoding='utf-8'))
+        match = re.search(HOST_LINE_RE, path.read_text(encoding='utf-8'))
         if match:
-            return match.group(1)
+            return match.group(2)
     return None
 
 
@@ -73,11 +142,16 @@ def apply_block(path: Path, ip: str) -> bool:
     """把 hosts 条目收敛到指定 IP，返回是否有改动。"""
     text = path.read_text(encoding='utf-8')
     original = text
+    # 若 hosts 段里已有该域名（无论是否带引号）且 IP 已一致，直接视为已收敛，避免因引号差异触发无意义重载
+    existing = re.findall(HOST_LINE_RE, text)
+    if len(existing) == 1 and existing[0][1] == ip and re.search(r'(?m)^hosts:', text):
+        return False
     text = re.sub(r'(?ms)^' + re.escape(BEGIN) + r'.*?^' + re.escape(END) + r'\n', '', text)
     if re.search(r'(?m)^hosts:', text):
-        text = re.sub(rf'(?m)^(\s*)"{re.escape(HOST)}":\s*[0-9.]+\s*$', rf'\g<1>"{HOST}": {ip}', text)
-        if f'"{HOST}"' not in text:
-            text = re.sub(r'(?m)^hosts:\s*$', f'hosts:\n  "{HOST}": {ip}', text, count=1)
+        if re.search(HOST_LINE_RE, text):
+            # 去重：先删掉所有旧行，再在 hosts: 下写唯一一条
+            text = re.sub(HOST_LINE_RE + r'\n?', '', text)
+        text = re.sub(r'(?m)^hosts:\s*$', f'hosts:\n  "{HOST}": {ip}', text, count=1)
     else:
         anchor = re.search(r'(?m)^mode:', text)
         if not anchor:
@@ -149,13 +223,7 @@ def validate(path: Path) -> None:
 
 
 def reload_runtime() -> None:
-    request = urllib.request.Request(
-        'http://127.0.0.1:9090/configs',
-        data=json.dumps({'path': '/data/active.yaml', 'force': True}).encode(),
-        headers={'Authorization': 'Bearer ' + clash_secret(), 'Content-Type': 'application/json'},
-        method='PUT',
-    )
-    urllib.request.urlopen(request, timeout=30).read()
+    _mihomo_api('/configs', method='PUT', payload={'path': '/data/active.yaml', 'force': True}, timeout=30)
 
 
 def switch_to(ip: str) -> int:
@@ -165,6 +233,8 @@ def switch_to(ip: str) -> int:
         apply_block(ACTIVE, ip)
         validate(ACTIVE)
         reload_runtime()
+        time.sleep(2)
+        ensure_non_direct()
         if not proxy_ok():
             raise RuntimeError('重载后代理仍不通')
     except Exception as error:  # noqa: BLE001
@@ -182,16 +252,25 @@ def switch_to(ip: str) -> int:
 
 def main() -> int:
     pinned = pinned_ip()
+    if ensure_non_direct():
+        time.sleep(1)
     if proxy_ok() and pinned:
         base_changed = apply_block(BASE, pinned)
+        active_backup = ACTIVE.read_text(encoding='utf-8')
         if apply_block(ACTIVE, pinned):
-            validate(ACTIVE)
-            reload_runtime()
+            try:
+                validate(ACTIVE)
+                reload_runtime()
+            except Exception as error:  # noqa: BLE001
+                ACTIVE.write_text(active_backup, encoding='utf-8')
+                log(f'补写 hosts {pinned} 校验失败已回滚：{error}')
+                return 1
             log(f'代理健康，补写 hosts {pinned} 并重载')
         elif base_changed:
             log(f'代理健康，merge-base 已补写 hosts {pinned}')
         else:
-            log(f'代理健康，hosts {pinned} 在位')
+            now, _ = selector_info()
+            log(f'代理健康（{SELECTOR_GROUP}={now}），hosts {pinned} 在位')
         return 0
 
     candidates: list[str] = [pinned] if pinned else []
