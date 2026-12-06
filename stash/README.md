@@ -15,10 +15,9 @@
 
 | 文件 | 用途 | macOS | iOS | 说明 |
 | --- | --- | :---: | :---: | --- |
-| `overrides/addons_通用分流.stoverride` | 核心通用分流 + 地区组 + `Google AI` 组 | 启用 | 启用 | 订阅无关，可直接放入 Stash 覆写目录 |
-| `overrides/Tailscale-Rules.stoverride` | Tailscale 控制面 / DERP / 私网直连 + MagicDNS | 启用 | 启用 | 双端共用 |
-| `overrides/Tailscale-macOS.stoverride` | `ts.net` 与 `100.64.0.0/10` 走 `DIRECT` | 启用 | 关闭 | 交给 macOS 外置 `Tailscale.app` 出站 |
-| `overrides/Tailscale.example.stoverride` | iOS 内置 Tailscale 节点模板 | 关闭 | 按模板生成 | 复制为 `Tailscale.stoverride` 并填 `auth-key` |
+| `overrides/General.stoverride` | 核心通用分流 + 地区组 + `Google AI` 组 | 启用 | 启用 | 订阅无关，可直接放入 Stash 覆写目录 |
+| `overrides/Tailscale-MacOS.example.stoverride` | macOS 内置 Tailscale 节点 + 控制面/DNS 规则（仅出站） | 按模板生成 | 关闭 | 复制为 `Tailscale-MacOS.stoverride` 并填 Mac 专用 `auth-key` |
+| `overrides/Tailscale-iOS.example.stoverride` | iOS 内置 Tailscale 节点 + 控制面/DNS 规则（仅出站） | 关闭 | 按模板生成 | 复制为 `Tailscale-iOS.stoverride` 并填 iOS 专用 `auth-key` |
 | `overrides/ClaudeCode.example.stoverride` | Claude / Stripe 链式长效出口模板 | 按模板生成 | 按模板生成 | 复制为 `ClaudeCode.stoverride` 并填节点凭据 |
 
 ## 部署步骤
@@ -31,22 +30,24 @@
 2. **复制并按需填写覆写**
    ```bash
    STASH_OV="$HOME/Library/Mobile Documents/iCloud~ws~stash~icloud/Documents/override"
-   cp stash/overrides/addons_通用分流.stoverride "$STASH_OV/"
-   cp stash/overrides/Tailscale-Rules.stoverride "$STASH_OV/"
-   cp stash/overrides/Tailscale-macOS.stoverride "$STASH_OV/"
+   cp stash/overrides/General.stoverride "$STASH_OV/"
 
-   # 如需 iOS 内置 Tailscale 或 Claude 专属出口，复制模板后填入真实凭据：
-   cp stash/overrides/Tailscale.example.stoverride "$STASH_OV/Tailscale.stoverride"
+   # 按设备分别复制模板并填入各自的 Tailscale auth-key（一次性 key 不可跨设备复用）：
+   cp stash/overrides/Tailscale-MacOS.example.stoverride "$STASH_OV/Tailscale-MacOS.stoverride"
+   cp stash/overrides/Tailscale-iOS.example.stoverride "$STASH_OV/Tailscale-iOS.stoverride"
+
+   # 如需 Claude 专属出口，复制模板后填入真实凭据：
    cp stash/overrides/ClaudeCode.example.stoverride "$STASH_OV/ClaudeCode.stoverride"
    ```
 
 3. **在各设备 Stash 中按启用矩阵勾选**
-   - Stash → 覆写 → 启用对应文件（注意 macOS 只启 `Tailscale-macOS`，iOS 只启 `Tailscale`，不要混用）。
+   - macOS：启用 `General` + `Tailscale-MacOS`（并关闭外置 Tailscale.app，避免与 Stash 增强模式产生双 VPN 路由冲突）。
+   - iOS：启用 `General` + `Tailscale-iOS`。
    - 策略页确认 `Google AI` 当前选中 `🇺🇸跨订阅-美国`（或其他可用地区，默认即美国）。
 
 ## Google AI（Gemini + Antigravity）规则说明
 
-`addons_通用分流.stoverride` 将 Gemini（含 iOS App）与 Antigravity 合并到同一个 `Google AI` 策略组（美 / 日 / 英 / 韩 / 新 / 台 + 自动优选，刻意不含香港）：
+`General.stoverride` 将 Gemini（含 iOS App）与 Antigravity 合并到同一个 `Google AI` 策略组（美 / 日 / 英 / 韩 / 新 / 台 + 自动优选，刻意不含香港）：
 
 - **同出口一致性**：OAuth（`accounts.google.com` / `oauth2.googleapis.com`）与 Gemini App 地区判定入口（`robinfrontend-pa.googleapis.com`）必须从同一地区节点出去，避免账号与判定地区分裂。
 - **App 后端兜底**：通过 `DOMAIN-KEYWORD,-pa.googleapis.com` 覆盖 `signaler-pa`、`assistantfrontend-pa`、`geller-pa` 等 `*-pa` 系列后端，并显式收纳 `update.googleapis.com`、`googleusercontent.com`、`gvt1.com`。
@@ -59,7 +60,7 @@
 
 ```bash
 ruby -ryaml -e '
-  c = YAML.load_file("stash/overrides/addons_通用分流.stoverride")
+  c = YAML.load_file("stash/overrides/General.stoverride")
   groups = c["proxy-groups"].map { |g| g["name"] }
   bad = c["rules"].map { |r| r.split(",").last.strip }.uniq.reject { |t|
     groups.include?(t) || %w[DIRECT REJECT no-resolve].include?(t)

@@ -21,6 +21,8 @@ rule-candidates.csv
 
 # Stash 含真实凭据的覆写（只提交 *.example.stoverride）
 stash/overrides/Tailscale.stoverride
+stash/overrides/Tailscale-iOS.stoverride
+stash/overrides/Tailscale-MacOS.stoverride
 stash/overrides/ClaudeCode.stoverride
 
 # 编辑器

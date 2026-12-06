@@ -1,0 +1,48 @@
+# =====================================================================
+# Stash 覆写：Tailscale-iOS（内置节点 + 控制面/DNS 规则，仅 iPhone/iPad 启用）
+# ⚠️ 注册成功后不要再改节点名 custom-ts-iphone：Stash 按代理名持久化身份
+# =====================================================================
+name: 'Tailscale-iOS'
+desc: |-
+  iOS 独立使用的 Stash 内置 Tailscale 覆写（仅出站）：
+  · 内置节点 custom-ts-iphone 接管 ts.net 与 100.64.0.0/10；
+  · 控制面 / DERP 走「♻️跨订阅-自动优选」；
+  · 其余私网与本地地址 DIRECT，ts.net DNS 交 MagicDNS (100.100.100.100)。
+author: 'Hermes'
+date: '2026-12-06'
+version: '3.0.0'
+
+proxies:
+  # custom- 前缀：会被 General.stoverride 的 filter 排除，避免控制连接被选回自己
+  - name: custom-ts-iphone
+    type: tailscale
+    auth-key: tskey-auth-«your-ios-tailscale-auth-key»
+    # hostname: iphone-stash
+    auto-route-disabled: false
+    benchmark-disabled: true
+
+rules:
+  # ===== tailnet 流量走内置节点 =====
+  - "DOMAIN-SUFFIX,ts.net,custom-ts-iphone"
+  - "IP-CIDR,100.64.0.0/10,custom-ts-iphone,no-resolve"
+  - "IP-CIDR6,fd7a:115c:a1e0::/48,custom-ts-iphone,no-resolve"
+  # ===== 控制面 / DERP =====
+  - "DOMAIN-SUFFIX,tailscale.com,♻️跨订阅-自动优选"
+  - "DOMAIN-SUFFIX,tailscale.io,DIRECT"
+  - "DST-PORT,41641,DIRECT"
+  - "DST-PORT,3478,DIRECT"
+  # ===== 其余私网 / 本机：DIRECT =====
+  - "IP-CIDR,10.0.0.0/8,DIRECT,no-resolve"
+  - "IP-CIDR,172.16.0.0/12,DIRECT,no-resolve"
+  - "IP-CIDR,192.168.0.0/16,DIRECT,no-resolve"
+  - "IP-CIDR,127.0.0.0/8,DIRECT,no-resolve"
+  - "DOMAIN-SUFFIX,local,DIRECT"
+
+dns:
+  fake-ip-filter:
+    - "+.tailscale.com"
+    - "+.tailscale.io"
+    - "+.ts.net"
+  nameserver-policy:
+    # 若 100.100.100.100 不通，可改成 'system'
+    "+.ts.net": "100.100.100.100"
