@@ -24,6 +24,16 @@
 | `overrides/Tailscale-iOS.example.stoverride` | iOS 内置 Tailscale 节点 + 控制面/DNS 规则（仅出站） | 关闭 | 按模板生成 | 复制为 `Tailscale-iOS.stoverride` 并填 iOS 专用 `auth-key` |
 | `overrides/ClaudeCode.example.stoverride` | Claude / Stripe 链式长效出口模板 | 按模板生成 | 按模板生成 | 复制为 `ClaudeCode.stoverride` 并填节点凭据 |
 
+## 架构说明：为什么用 Stash 内置 Tailscale 而非外置官方 App？
+
+很多人在 macOS 上会直觉以为「Stash 跳过 TUN 里排除 `100.64.0.0/10`，就能和官方 Tailscale App 共存」，实际并非如此：
+
+- **macOS 双 VPN 冲突机理**：在 macOS `NetworkExtension` 机制下，Stash 将 `100.64.0.0/10` 加入「跳过 TUN（`excludedRoutes`）」时，系统并不是把流量“让给另一个 VPN”，而是**显式写入一条 `100.64.0.0/10 -> 物理网卡（en*）` 的静态路由**，直接压掉官方 Tailscale App 指向其自身 `utun` 的同前缀路由，导致 Tailscale 在线却全段不通。要强行双开，只能额外部署 root `LaunchDaemon` 监听网络变更，往内核硬塞两条更细的 `/11` 路由（`100.64.0.0/11` 与 `100.96.0.0/11`）靠最长前缀匹配抢回来。
+- **iOS 单 VPN 限制**：iOS 系统本身只允许同时激活一个 VPN，无法同时运行 Stash 与官方 Tailscale App。
+- **单 VPN 方案与边界**：改用 Stash 内置 `type: tailscale` 节点并退出外置 Tailscale App 后，全系统只有 Stash 一个 `utun`，零路由冲突、无需后台守护脚本。但注意其边界：
+  - **适合场景**：从 Mac / iPhone **主动出站**访问 tailnet 内的 NAS / 服务器（SSH、`git annex`、内网 Web 等）。
+  - **不适用场景**：如果需要**入站**连回本机（其他设备通过 Tailscale 主动 SSH 到这台 Mac）、Taildrop、Exit Node / Subnet Router 发布等完整功能，仍需使用官方 Tailscale App（并自行配合 `/11` 路由守护或关闭 Stash 增强模式）。
+
 ## 部署步骤
 
 1. **准备覆写目录**
@@ -43,22 +53,35 @@
    # 如需 Claude 专属出口，复制模板后填入真实凭据：
    cp stash/overrides/ClaudeCode.example.stoverride "$STASH_OV/ClaudeCode.stoverride"
    ```
+   - 建议将含 `auth-key` 的文件设为 `chmod 600`；设备注册成功后，若创建 key 时勾选了 **Reusable**，建议在 Tailscale 后台吊销该 key。
+   - **注册成功后不要改代理名**（`custom-ts-macos` / `custom-ts-iphone`）：Stash 按代理名持久化设备身份，改名会重新注册成一台新设备。
 
-3. **在各设备 Stash 中按启用矩阵勾选**
-   - macOS：启用 `General`（排首位）+ `Tailscale-MacOS`（并关闭外置 Tailscale.app，避免与 Stash 增强模式产生双 VPN 路由冲突）。
-   - iOS：启用 `General`（排首位）+ `Tailscale-iOS`。
-   - 策略页确认 `Google AI` 当前选中 `🇺🇸美国节点`（或其他可用地区，默认即美国）。
+3. **在各设备 Stash 中启用覆写并开启增强模式**
+   - **macOS**：退出并关闭外置 `Tailscale.app`；在 Stash 覆写中启用 `General`（**排在首位**）+ `Tailscale-MacOS`；开启 Stash **增强模式（TUN）**（确保不读系统代理的 CLI 与 Gemini 等应用同样受规则接管）。
+   - **iOS**：在 Stash 覆写中启用 `General`（**排在首位**）+ `Tailscale-iOS`。
 
-## Tailscale 裸 IP（`100.64.0.0/10`）与 Stash TUN 排坑
+4. **配置 Stash TUN 路由（启用内置 Tailscale 必做，否则裸 IP `100.x.y.z` 超时）**
+   - 默认/旧版 Stash 的「跳过 TUN」列表包含 `100.64.0.0/10`（会覆盖 Stash 内置 Tailnet 路由开关，导致 `*.ts.net` 走 Fake-IP 正常，但直接 `ssh 100.x.y.z` / `git annex push` 落回物理网卡超时）。
+   - 打开 Stash **设置**：
+     1. 确认 **「通过 Stash TUN 路由 Tailscale tailnet 地址」** 为开启状态（注意：如果你的本地宽带/校园网使用 `100.64.0.0/10` 作为运营商 CGNAT 内网地址，请勿开启）。
+     2. 进入 **「跳过 TUN」**，删除其中的 **`100.64.0.0/10`**（可直接粘贴下方已移除该项的列表）：
+        ```text
+        10.0.0.0/8,127.0.0.0/8,169.254.0.0/16,172.16.0.0/12,192.0.0.0/24,192.88.99.0/24,192.168.0.0/16,224.0.0.0/4,233.252.0.0/24,240.0.0.0/4,fc00::/7,fe80::/10
+        ```
+     3. **保留「跳过代理」中的 `100.64.0.0/10` 与 `*.ts.net`**（作用是让这些流量走 TUN 而不是 HTTP 代理）。
+   - 关闭再重新打开一次 Stash **增强模式（TUN）**，使系统重新下发 `utun` 路由表。
 
-使用 Stash 内置 `type: tailscale` 节点时，如果访问 `*.ts.net`（MagicDNS，走 Fake-IP）正常，但直接访问 `100.x.x.x` 裸 IP（如 `ssh 100.107.237.60`、`git annex push`）超时，通常是因为系统路由表里 `100.64.0.0/10` 被排除出了 Stash `utun` 网卡（落回物理网卡）：
+5. **验收**
+   - **策略组**：在 Stash 策略页确认仅显示 26 个自管策略组、无机场残留组，且 `Google AI` 默认选中 `🇺🇸美国节点`。
+   - **Tailscale 裸 IP 与 MagicDNS**（macOS 终端）：
+     ```bash
+     # 应看到 interface: utun*（而非物理网卡 en*）
+     route -n get 100.x.y.z
 
-1. 打开 Stash **设置**：
-   - 确认 **「通过 Stash TUN 路由 Tailscale tailnet 地址」** 已开启；
-   - 进入 **「跳过 TUN」**，检查并删除其中的 **`100.64.0.0/10`**；
-   - **保留「跳过代理」中的 `100.64.0.0/10` 与 `*.ts.net`**（它们用于让流量走 TUN 而非 HTTP 代理）。
-2. 关闭再重新打开 Stash **增强模式（TUN）** 刷新系统路由表。
-3. 验证 `route -n get 100.x.x.x` 输出的 `interface` 为 Stash 的 `utun*`（而非物理网卡 `en*`）。
+     # 裸 IP 与 MagicDNS 域名均应直通返回目标主机名
+     ssh 100.x.y.z hostname
+     ssh <device>.<tailnet>.ts.net hostname
+     ```
 
 ## Google AI（Gemini + Antigravity）规则说明
 

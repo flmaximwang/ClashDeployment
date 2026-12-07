@@ -1,4 +1,13 @@
-# Tutorial: 在 Ubuntu 上部署一套可维护的 Mihomo
+# ClashDeployment：可维护的多端代理部署方案
+
+本仓库包含**两套相互独立**的「机场只提供节点、规则与策略组自管」代理部署流程，按运行平台选用：
+
+- **Ubuntu Server（Mihomo + MetaCubeXD）**：下文主文档，适合在 Linux 服务器上通过容器 + `systemd` 定时器自动同步 `config/shared-rules.yaml`。
+- **macOS / iOS 客户端（Stash）**：见 [stash/README.md](stash/README.md)，通过 iCloud Drive 同步 `.stoverride` 覆写，全接管机场策略与规则，并可选集成 Stash 内置 Tailscale 节点。
+
+---
+
+## Ubuntu Server 部署（Mihomo + MetaCubeXD）
 
 一台 Ubuntu 服务器，跑一个 MetaCubeXD All-in-one 容器，做成「谁改什么、怎么验证、怎么回滚」都写死的系统。
 

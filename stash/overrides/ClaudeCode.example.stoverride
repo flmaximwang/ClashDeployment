@@ -6,10 +6,10 @@
 # 独立定义自建节点与拨号组，建议在 Stash 覆写列表中排在 General.stoverride 之后启用
 # =====================================================================
 name: Claude Code 专属出口
-desc: 自建节点 custom-CC 经「🛫跨订阅-CC 拨号」组（排除大陆/香港节点，测速目标即 CC 中转）拨号；Claude / Stripe 固定走美国长效 IP
+desc: 自建节点 custom-CC 经「🛫CC 拨号」组（排除大陆/香港节点，测速目标即 CC 中转）拨号；Claude / Stripe 固定走美国长效 IP
 
 # =====================================================================
-# 1. Claude Code 节点（custom- 前缀：会被所有跨订阅组的 filter 排除）
+# 1. Claude Code 节点（custom- 前缀：会被 General.stoverride 动态组排除）
 # =====================================================================
 proxies:
   - name: "custom-CC-endpoint"
@@ -20,8 +20,8 @@ proxies:
     password: "«your-password»"
     udp: false
     # 该节点不能直连：服务端按来源 IP 拒绝大陆地址（"Mainland China IP banned"），
-    # 香港节点也不行（实测握手即被断）。拨号统一交给「🛫跨订阅-CC 拨号」组。
-    dialer-proxy: "🛫跨订阅-CC 拨号"
+    # 香港节点也不行（实测握手即被断）。拨号统一交给「🛫CC 拨号」组。
+    dialer-proxy: "🛫CC 拨号"
     # 这个数字要反映真实出口体验：经 CC 隧道访问 Claude 的延迟
     benchmark-url: "https://api.anthropic.com/"
     benchmark-timeout: 8
@@ -30,7 +30,7 @@ proxies:
 # 2. 出口组：单成员，不降级（宁断不漂）
 # =====================================================================
 proxy-groups:
-  - name: "🇺🇸跨订阅-Cliproxy 美国长效 IP"
+  - name: "🇺🇸Cliproxy 美国长效 IP"
     type: select
     proxies:
       - "custom-CC-endpoint"
@@ -41,7 +41,7 @@ proxy-groups:
 #           香港/HK 节点（实测拨到 CC 会被断），以及 DIRECT / REJECT / GLOBAL
 #           这类纯大写内置策略。
 # =====================================================================
-  - name: "🛫跨订阅-CC 拨号"
+  - name: "🛫CC 拨号"
     type: url-test
     include-all: true
     filter: '^(?:[^cC中回香H]|c[^u]|cu[^s]|cus[^t]|cust[^o]|custo[^m]|C[^N]|中[^国]|回[^国]|香[^港]|H[^K]).*[^A-Z-]'
@@ -55,12 +55,12 @@ proxy-groups:
 # =====================================================================
 rules:
   # —— Claude 专属出口 ——
-  - "DOMAIN-SUFFIX,anthropic.com,🇺🇸跨订阅-Cliproxy 美国长效 IP"
-  - "DOMAIN-SUFFIX,claude.ai,🇺🇸跨订阅-Cliproxy 美国长效 IP"
-  - "DOMAIN-SUFFIX,claude.com,🇺🇸跨订阅-Cliproxy 美国长效 IP"
-  - "DOMAIN-SUFFIX,claudeusercontent.com,🇺🇸跨订阅-Cliproxy 美国长效 IP"
+  - "DOMAIN-SUFFIX,anthropic.com,🇺🇸Cliproxy 美国长效 IP"
+  - "DOMAIN-SUFFIX,claude.ai,🇺🇸Cliproxy 美国长效 IP"
+  - "DOMAIN-SUFFIX,claude.com,🇺🇸Cliproxy 美国长效 IP"
+  - "DOMAIN-SUFFIX,claudeusercontent.com,🇺🇸Cliproxy 美国长效 IP"
 
   # —— 结账/支付组件：Stripe 按客户端 IP 判定币种，必须同出口 ——
-  - "DOMAIN-SUFFIX,stripe.com,🇺🇸跨订阅-Cliproxy 美国长效 IP"
-  - "DOMAIN-SUFFIX,stripe.network,🇺🇸跨订阅-Cliproxy 美国长效 IP"
-  - "DOMAIN-SUFFIX,stripecdn.com,🇺🇸跨订阅-Cliproxy 美国长效 IP"
+  - "DOMAIN-SUFFIX,stripe.com,🇺🇸Cliproxy 美国长效 IP"
+  - "DOMAIN-SUFFIX,stripe.network,🇺🇸Cliproxy 美国长效 IP"
+  - "DOMAIN-SUFFIX,stripecdn.com,🇺🇸Cliproxy 美国长效 IP"
