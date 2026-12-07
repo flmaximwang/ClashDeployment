@@ -7,7 +7,7 @@ name: 'Tailscale-MacOS'
 desc: |-
   macOS 独立使用的 Stash 内置 Tailscale 覆写（仅出站，与 Stash 增强模式无双 VPN 冲突）：
   · 内置节点 custom-ts-macos 接管 ts.net 与 100.64.0.0/10；
-  · 控制面 / DERP 走「♻️跨订阅-自动优选」；
+  · 控制面 / DERP 走「自动选择」；
   · 其余私网与本地地址 DIRECT，ts.net DNS 交 MagicDNS (100.100.100.100)。
 author: 'Hermes'
 date: '2026-12-06'
@@ -28,7 +28,7 @@ rules:
   - "IP-CIDR,100.64.0.0/10,custom-ts-macos,no-resolve"
   - "IP-CIDR6,fd7a:115c:a1e0::/48,custom-ts-macos,no-resolve"
   # ===== 控制面 / DERP =====
-  - "DOMAIN-SUFFIX,tailscale.com,♻️跨订阅-自动优选"
+  - "DOMAIN-SUFFIX,tailscale.com,自动选择"
   - "DOMAIN-SUFFIX,tailscale.io,DIRECT"
   - "DST-PORT,41641,DIRECT"
   - "DST-PORT,3478,DIRECT"

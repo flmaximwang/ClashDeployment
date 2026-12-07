@@ -2,64 +2,104 @@
 # Stash 覆写：通用分流（订阅无关）
 # 合并来源：addons_FlyingBird / addons_Haita / addons_RenzheCloud / addons_魔戒
 #          + AutoHop.stoverride（2026-10-24 合并）
+#          + ClashDeployment/config/shared-rules.yaml（2026-12-06 同步特殊策略组与规则）
 #
 # 四条原则：
-#   1. 不引用任何机场自带的策略组名（国外流量 / 其他流量 / Haita Cloud /
-#      ✈️ 手动切换 / 🚀 节点选择 / 节点选择 …）。换订阅、换机场都不用改这份文件。
+#   1. 不引用任何机场自带的策略组名。换订阅、换机场都不用改这份文件。
 #   2. 策略组全部由 include-all + filter 现场生成，只依赖「节点名里的地区关键字」。
-#      订阅里有几个节点就有几个，节点增减自适应。
-#   3. 地域判定交给 GEOIP（目标 IP + MaxMind 库），不维护国内域名清单。
-#   4. 不写 MATCH。覆写规则插在订阅规则之前，写 MATCH 等于把订阅自带规则全部废掉
-#      —— 原 addons_Haita / addons_魔戒 末尾的 MATCH,DIRECT 就是这个问题。
+#   3. 地域判定交给 GEOIP（目标 IP + MaxMind 库），不维护庞大国内域名清单。
+#   4. 放弃机场自带规则与策略组：使用 proxy-groups: #!replace 与 rules: #!replace
+#      完全接管策略组和规则列表，末尾以 MATCH,通用节点 兜底。
 #
-# 命名约定：覆写里定义的代理组统一加「跨订阅-」前缀，一眼区别于订阅自带的组。
-# 2026-10-24：「全部节点」与「自动优选」定义完全相同，已合并为「♻️跨订阅-自动优选」。
-# 2026-11-13：第 10 段由「163.com / netease.com 走代理」改为网易云全链路直连。
-# 2026-11-25：第 1 段美国出口补齐 www/play/storage.googleapis.com、lh3.googleusercontent.com、
-#           cloudaicompanion/aiplatform/sandbox、antigravity-cli-auto-updater（见 1.4.1）。
-# 2026-12-06：新增「Gemini」策略组（1.5.0）。Gemini App 的地区判定入口是
-#           robinfrontend-pa.googleapis.com，与网页版共用名单不同：港澳不在 iOS 名单内，
-#           故该组只挂美/日/英/台/韩/新 与自动优选，不挂香港。默认美国。
-# 2026-12-06：Antigravity 与 Gemini 合并为单一「Google AI」组（1.6.0）。
-#           两个组各自选地区会出现「OAuth 走美国、地区判定走日本」的错配，
-#           合并后切一次地区两边同时生效。规则顺序：Gemini 判定入口在前，Antigravity 在后。
-# 2026-12-06：补 Gemini App 漏网域名（1.6.1）。实测 signaler-pa.googleapis.com 落到香港节点、
-#           update.googleapis.com 走 DIRECT(GEOIP)。新增 signaler-pa / update.googleapis.com，
-#           并用 DOMAIN-KEYWORD,-pa.googleapis.com 兜住整个 *-pa 系列 App 后端。
-# 2026-12-06：再补资源/下载类域名（1.6.2）。实测 lh3.googleusercontent.com 漂到新加坡、
-#           edgdl.me.gvt1.com 漂到香港集群。新增 googleusercontent.com / gvt1.com 后缀。
+# 命名约定：
+#   · 通用出口：通用节点 / 自动选择 / 手动选择
+#   · 地区组：🇭🇰香港节点 / 🏝️台湾节点 / 🇯🇵日本节点 / 🇸🇬新加坡节点 / 🇺🇸美国节点 / 🇰🇷韩国节点 / 🇬🇧英国节点
+#   · 特殊策略组：Google AI / AI服务 / 中国大陆 AI / 静态资源 / 苹果服务 / 谷歌服务 /
+#                微软服务 / Github / 哔哩哔哩 / 巴哈姆特 / Youtube / Netflix /
+#                TikTok / Telegram / Twitter / 广告拦截
+#   · 自建节点统一用 custom- 前缀，会被自动选择 / 手动选择排除（避免拨号回环）。
 # =====================================================================
 name: '通用分流（订阅无关）'
 desc: |-
-  合并 4 份 addons_* 覆写 + AutoHop 跨订阅自动选择，规则与策略组都不依赖具体订阅。
-  · 出口：🌐跨订阅-手动选择（全节点手选）、♻️跨订阅-自动优选（url-test 自动挑最快）
-  · 地区：🇭🇰 🇹🇼 🇯🇵 🇸🇬 🇺🇸 🇰🇷 🇬🇧，按节点名关键字自动归组，组空则回落 DIRECT
-  · 地域：GEOIP,CN → DIRECT，内网 → DIRECT（MaxMind 判定，与订阅无关）
-  · 网易云：music.163.com / *.126.net / *.127.net → DIRECT（版权与连通性都要大陆 IP）
-  · Google AI：Antigravity 与 Gemini 共用一个「Google AI」组（美/日/英/韩/新/台 + 自动优选，默认美国，不挂香港）。
-    覆盖 Gemini App 地区判定入口 robinfrontend-pa、*-pa 系列 App 后端（signaler-pa 等）、Gemini 前端域名、
-    update.googleapis.com、Antigravity 服务/模型接口、Google OAuth 与遥测端点。
-  约定：自建节点用 custom- 前缀，会被所有跨订阅组排除（避免拨号回环）。
+  订阅无关全接管分流（proxy-groups + rules #!replace），参考 ClashDeployment 规则体系：
+  · 通用：通用节点（select，可选自动选择 / 手动选择 / 各地区节点，承接非特殊域名与 MATCH 兜底）
+  · 出口：手动选择（全节点手选）、自动选择（url-test 自动挑最快）
+  · 地区：🇭🇰香港节点 / 🏝️台湾节点 / 🇯🇵日本节点 / 🇸🇬新加坡节点 / 🇺🇸美国节点 / 🇰🇷韩国节点 / 🇬🇧英国节点
+  · 特殊组：Google AI（Antigravity + Gemini，不含香港）、AI服务、中国大陆 AI、静态资源、
+    苹果服务、谷歌服务、微软服务、Github、哔哩哔哩、巴哈姆特、Youtube、Netflix、TikTok、
+    Telegram、Twitter、广告拦截
+  · 地域：GEOIP,LAN/CN → DIRECT，其余 → 通用节点
 author: 'Hermes'
 date: '2026-12-06'
-version: '1.6.2'
+version: '3.0.0'
 
 # =====================================================================
-# 策略组：全部由 include-all + filter 生成
-#   include-all: true  = 订阅里的全部节点 + 全部远程代理集，订阅换了也照样成立
-#   filter             = 正则挑名字（Go RE2 语法，不支持 lookahead）
+# 远程规则集（Stash 兼容格式：text / yaml，不使用 .mrs 与 GEOSITE）
 # =====================================================================
-proxy-groups:
+rule-providers:
+  StaticResources:
+    type: http
+    behavior: domain
+    format: text
+    interval: 86400
+    url: https://ruleset.skk.moe/Clash/domainset/cdn.txt
+  CDNResources:
+    type: http
+    behavior: classical
+    format: text
+    interval: 86400
+    url: https://ruleset.skk.moe/Clash/non_ip/cdn.txt
+  AdditionalCDNResources:
+    type: http
+    behavior: classical
+    format: text
+    interval: 86400
+    url: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/ruleset/AdditionalCDNResources.list
+  TikTok:
+    type: http
+    behavior: classical
+    format: text
+    interval: 86400
+    url: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/ruleset/TikTok.list
+  SteamFix:
+    type: http
+    behavior: classical
+    format: text
+    interval: 86400
+    url: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/ruleset/SteamFix.list
+  AdditionalFilter:
+    type: http
+    behavior: classical
+    format: text
+    interval: 86400
+    url: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/ruleset/AdditionalFilter.list
+
+# =====================================================================
+# 策略组：使用 #!replace 清除机场自带策略组
+# =====================================================================
+proxy-groups: #!replace
+  # ---------- 通用（非特殊域名与 MATCH 兜底）----------
+  - name: "通用节点"
+    type: select
+    proxies:
+      - "自动选择"
+      - "手动选择"
+      - "🇭🇰香港节点"
+      - "🏝️台湾节点"
+      - "🇯🇵日本节点"
+      - "🇸🇬新加坡节点"
+      - "🇺🇸美国节点"
+      - "🇰🇷韩国节点"
+      - "🇬🇧英国节点"
+
   # ---------- 出口 ----------
-  - name: "🌐跨订阅-手动选择"
+  - name: "手动选择"
     type: select
     include-all: true
-    # 排除 custom- 自建节点；并排除 DIRECT / REJECT / REJECT-DROP / GLOBAL
-    # 这类「纯大写」内置策略（filter 只保留匹配项，没有 lookahead 可用，
-    # 所以用「必须存在一个非 A-Z、非连字符的字符」来挡掉纯大写名字）。
+    # 排除 custom- 自建节点与纯大写内置策略（DIRECT / REJECT / GLOBAL）
     filter: '^(?:[^c]|c[^u]|cu[^s]|cus[^t]|cust[^o]|custo[^m]).*[^A-Z-]'
 
-  - name: "♻️跨订阅-自动优选"
+  - name: "自动选择"
     type: url-test
     include-all: true
     filter: '^(?:[^c]|c[^u]|cu[^s]|cus[^t]|cust[^o]|custo[^m]).*[^A-Z-]'
@@ -67,84 +107,239 @@ proxy-groups:
     tolerance: 50
     lazy: false
 
-  # ---------- 地区（按节点名关键字归组）----------
-  - name: "🇭🇰跨订阅-香港"
+  # ---------- 地区节点（按节点名关键字归组）----------
+  - name: "🇭🇰香港节点"
     type: url-test
     include-all: true
     filter: '(?i)(香港|🇭🇰|\bHK\b|Hong\s?Kong)'
     interval: 300
     tolerance: 50
 
-  - name: "🇹🇼跨订阅-台湾"
+  - name: "🏝️台湾节点"
     type: url-test
     include-all: true
     filter: '(?i)(台湾|臺灣|台北|🇹🇼|\bTW\b|Taiwan)'
     interval: 300
     tolerance: 50
 
-  - name: "🇯🇵跨订阅-日本"
+  - name: "🇯🇵日本节点"
     type: url-test
     include-all: true
     filter: '(?i)(日本|东京|東京|大阪|🇯🇵|\bJP\b|Japan)'
     interval: 300
     tolerance: 50
 
-  - name: "🇸🇬跨订阅-新加坡"
+  - name: "🇸🇬新加坡节点"
     type: url-test
     include-all: true
     filter: '(?i)(新加坡|狮城|獅城|🇸🇬|\bSG\b|Singapore)'
     interval: 300
     tolerance: 50
 
-  - name: "🇺🇸跨订阅-美国"
+  - name: "🇺🇸美国节点"
     type: url-test
     include-all: true
     filter: '(?i)(美国|美國|洛杉矶|洛杉磯|圣何塞|聖何塞|西雅图|🇺🇸|\bUS\b|\bUSA\b|United\s?States|America)'
     interval: 300
     tolerance: 50
 
-  - name: "🇰🇷跨订阅-韩国"
+  - name: "🇰🇷韩国节点"
     type: url-test
     include-all: true
     filter: '(?i)(韩国|韓國|首尔|首爾|🇰🇷|\bKR\b|Korea)'
     interval: 300
     tolerance: 50
 
-  - name: "🇬🇧跨订阅-英国"
+  - name: "🇬🇧英国节点"
     type: url-test
     include-all: true
     filter: '(?i)(英国|英國|伦敦|倫敦|🇬🇧|\bUK\b|\bGB\b|United\s?Kingdom|Britain)'
     interval: 300
     tolerance: 50
 
-  # ---------- Google AI（Antigravity + Gemini 共用出口）----------
-  # 这两类流量必须落在同一个出口上，否则会出现「token 在美国拿、地区判定在日本做」的错配：
-  #   1) Google 账号的 OAuth 与地区标记（accounts / oauth2 / generativelanguage）
-  #   2) Gemini App 的地区判定入口 robinfrontend-pa
-  # 可用地区名单比网页版窄，iOS 版不含港澳，所以这里故意不挂「🇭🇰跨订阅-香港」；
-  # 实测：US 可用；TW 对 Antigravity / AGY 报过 region unsupported（仅作备用）；
-  #       SG 共享 IP 被 Google 判成 CN（IP 送中）。默认美国。
+  # ---------- Google AI（Antigravity + Gemini 共用出口，不含香港）----------
   - name: "Google AI"
     type: select
     proxies:
-      - "🇺🇸跨订阅-美国"
-      - "🇯🇵跨订阅-日本"
-      - "🇬🇧跨订阅-英国"
-      - "🇰🇷跨订阅-韩国"
-      - "🇸🇬跨订阅-新加坡"
-      - "🇹🇼跨订阅-台湾"
-      - "♻️跨订阅-自动优选"
+      - "🇺🇸美国节点"
+      - "🇯🇵日本节点"
+      - "🇬🇧英国节点"
+      - "🇰🇷韩国节点"
+      - "🇸🇬新加坡节点"
+      - "🏝️台湾节点"
+      - "自动选择"
+
+  # ---------- 特殊策略组（参考 ClashDeployment）----------
+  - name: "AI服务"
+    type: select
+    proxies:
+      - "🇺🇸美国节点"
+      - "通用节点"
+      - "🇯🇵日本节点"
+      - "🇸🇬新加坡节点"
+      - "🏝️台湾节点"
+      - "🇰🇷韩国节点"
+      - "🇬🇧英国节点"
+      - "手动选择"
+      - "DIRECT"
+
+  - name: "中国大陆 AI"
+    type: select
+    proxies:
+      - "DIRECT"
+      - "通用节点"
+      - "手动选择"
+
+  - name: "静态资源"
+    type: select
+    proxies:
+      - "通用节点"
+      - "🇭🇰香港节点"
+      - "🏝️台湾节点"
+      - "🇸🇬新加坡节点"
+      - "🇯🇵日本节点"
+      - "🇺🇸美国节点"
+      - "手动选择"
+      - "DIRECT"
+
+  - name: "苹果服务"
+    type: select
+    proxies:
+      - "通用节点"
+      - "DIRECT"
+      - "🇭🇰香港节点"
+      - "🏝️台湾节点"
+      - "🇸🇬新加坡节点"
+      - "🇯🇵日本节点"
+      - "🇺🇸美国节点"
+      - "手动选择"
+
+  - name: "谷歌服务"
+    type: select
+    proxies:
+      - "通用节点"
+      - "🇭🇰香港节点"
+      - "🏝️台湾节点"
+      - "🇸🇬新加坡节点"
+      - "🇯🇵日本节点"
+      - "🇺🇸美国节点"
+      - "手动选择"
+      - "DIRECT"
+
+  - name: "微软服务"
+    type: select
+    proxies:
+      - "通用节点"
+      - "DIRECT"
+      - "🇭🇰香港节点"
+      - "🏝️台湾节点"
+      - "🇸🇬新加坡节点"
+      - "🇯🇵日本节点"
+      - "🇺🇸美国节点"
+      - "手动选择"
+
+  - name: "Github"
+    type: select
+    proxies:
+      - "通用节点"
+      - "🇭🇰香港节点"
+      - "🏝️台湾节点"
+      - "🇸🇬新加坡节点"
+      - "🇯🇵日本节点"
+      - "🇺🇸美国节点"
+      - "手动选择"
+      - "DIRECT"
+
+  - name: "哔哩哔哩"
+    type: select
+    proxies:
+      - "DIRECT"
+      - "🏝️台湾节点"
+      - "🇭🇰香港节点"
+
+  - name: "巴哈姆特"
+    type: select
+    proxies:
+      - "🏝️台湾节点"
+      - "通用节点"
+      - "手动选择"
+      - "DIRECT"
+
+  - name: "Youtube"
+    type: select
+    proxies:
+      - "通用节点"
+      - "🇭🇰香港节点"
+      - "🏝️台湾节点"
+      - "🇸🇬新加坡节点"
+      - "🇯🇵日本节点"
+      - "🇺🇸美国节点"
+      - "手动选择"
+      - "DIRECT"
+
+  - name: "Netflix"
+    type: select
+    proxies:
+      - "通用节点"
+      - "🇭🇰香港节点"
+      - "🏝️台湾节点"
+      - "🇸🇬新加坡节点"
+      - "🇯🇵日本节点"
+      - "🇺🇸美国节点"
+      - "手动选择"
+      - "DIRECT"
+
+  - name: "TikTok"
+    type: select
+    proxies:
+      - "通用节点"
+      - "🇭🇰香港节点"
+      - "🏝️台湾节点"
+      - "🇸🇬新加坡节点"
+      - "🇯🇵日本节点"
+      - "🇺🇸美国节点"
+      - "手动选择"
+      - "DIRECT"
+
+  - name: "Telegram"
+    type: select
+    proxies:
+      - "通用节点"
+      - "🇭🇰香港节点"
+      - "🏝️台湾节点"
+      - "🇸🇬新加坡节点"
+      - "🇯🇵日本节点"
+      - "🇺🇸美国节点"
+      - "手动选择"
+
+  - name: "Twitter"
+    type: select
+    proxies:
+      - "通用节点"
+      - "🇭🇰香港节点"
+      - "🏝️台湾节点"
+      - "🇸🇬新加坡节点"
+      - "🇯🇵日本节点"
+      - "🇺🇸美国节点"
+      - "手动选择"
+      - "DIRECT"
+
+  - name: "广告拦截"
+    type: select
+    proxies:
+      - "REJECT"
+      - "REJECT-DROP"
+      - "DIRECT"
 
 # =====================================================================
-# 规则：按「具体 → 宽泛」排，最后交给 GEOIP 兜底；不写 MATCH
+# 规则：使用 #!replace 放弃机场自带规则；按「具体 → 宽泛」排，
+#       GEOIP 判定直连后，其余流量统一由 MATCH,通用节点 兜底
 # =====================================================================
-rules:
+rules: #!replace
   # ===== Google AI（Antigravity + Gemini 同一出口）=====
-  # 排最前：Gemini App 的地区判定入口 robinfrontend-pa 必须在这里命中，
-  # 它落在哪个出口，Google 就认为你在哪个国家 / 地区。
   - "DOMAIN,robinfrontend-pa.googleapis.com,Google AI"
   - "DOMAIN,webchannel-robinfrontend-pa.googleapis.com,Google AI"
-  - "DOMAIN-KEYWORD,robinfrontend,Google AI"          # 域名可能轮换，关键字兜底
+  - "DOMAIN-KEYWORD,robinfrontend,Google AI"
   - "DOMAIN-SUFFIX,gemini.google.com,Google AI"
   - "DOMAIN-SUFFIX,gemini.google,Google AI"
   - "DOMAIN,assistantfrontend-pa.googleapis.com,Google AI"
@@ -154,14 +349,12 @@ rules:
   - "DOMAIN,notifications-pa.googleapis.com,Google AI"
   - "DOMAIN,firebaseinstallations.googleapis.com,Google AI"
   - "DOMAIN-SUFFIX,app-measurement.com,Google AI"
-  - "DOMAIN,signaler-pa.googleapis.com,Google AI"      # 实时信令；原来落到「香港集群」节点
-  - "DOMAIN,update.googleapis.com,Google AI"           # 组件/资源更新检查；原来 DIRECT(GEOIP)
+  - "DOMAIN,signaler-pa.googleapis.com,Google AI"
+  - "DOMAIN,update.googleapis.com,Google AI"
   - "DOMAIN-SUFFIX,pa.googleapis.com,Google AI"
-  - "DOMAIN-KEYWORD,-pa.googleapis.com,Google AI"      # 兜住整个 *-pa 系列 App 后端
-  - "DOMAIN-SUFFIX,googleusercontent.com,Google AI"    # lh3/lh4/lh5… App 资源图（原来漂到新加坡）
-  - "DOMAIN-SUFFIX,gvt1.com,Google AI"                 # 下载 CDN，含 edgdl.me.gvt1.com（原来漂到香港集群）
-
-  # Antigravity：服务域名 + 模型接口 + Google OAuth + 客户端遥测 / 自动更新
+  - "DOMAIN-KEYWORD,-pa.googleapis.com,Google AI"
+  - "DOMAIN-SUFFIX,googleusercontent.com,Google AI"
+  - "DOMAIN-SUFFIX,gvt1.com,Google AI"
   - "DOMAIN-SUFFIX,antigravity.google,Google AI"
   - "DOMAIN-SUFFIX,antigravity.google.com,Google AI"
   - "DOMAIN,accounts.google.com,Google AI"
@@ -179,115 +372,434 @@ rules:
   - "DOMAIN,storage.googleapis.com,Google AI"
   - "DOMAIN-SUFFIX,antigravity-cli-auto-updater-974169037036.us-central1.run.app,Google AI"
 
-  # ===== 1. 美国出口 =====
-  - "DOMAIN-SUFFIX,chatgpt.com,🇺🇸跨订阅-美国"
-  - "DOMAIN-SUFFIX,ucsf.edu,🇺🇸跨订阅-美国"
-  - "DOMAIN-SUFFIX,ks.uiuc.edu,🇺🇸跨订阅-美国"
-  - "DOMAIN-SUFFIX,pubs.rsc.org,🇺🇸跨订阅-美国"
-  - "DOMAIN-SUFFIX,rosettacommons.org,🇺🇸跨订阅-美国"
+  # ===== 广告拦截 =====
+  - "RULE-SET,AdditionalFilter,广告拦截"
+
+  # ===== 中国大陆 AI =====
+  - "DOMAIN-SUFFIX,baichuan-ai.com,中国大陆 AI"
+  - "DOMAIN-SUFFIX,bigmodel.cn,中国大陆 AI"
+  - "DOMAIN-SUFFIX,chatglm.cn,中国大陆 AI"
+  - "DOMAIN-SUFFIX,cn-beijing.maas.aliyuncs.com,中国大陆 AI"
+  - "DOMAIN-SUFFIX,codegeex.cn,中国大陆 AI"
+  - "DOMAIN-SUFFIX,coze.cn,中国大陆 AI"
+  - "DOMAIN-SUFFIX,deepseek.ai,中国大陆 AI"
+  - "DOMAIN-SUFFIX,deepseek.com,中国大陆 AI"
+  - "DOMAIN-SUFFIX,deepseekapi.com,中国大陆 AI"
+  - "DOMAIN-SUFFIX,doubao.com,中国大陆 AI"
+  - "DOMAIN-SUFFIX,hailuoai.com,中国大陆 AI"
+  - "DOMAIN-SUFFIX,lingyiwanwu.com,中国大陆 AI"
+  - "DOMAIN-SUFFIX,longcat.chat,中国大陆 AI"
+  - "DOMAIN-SUFFIX,minimax.cn,中国大陆 AI"
+  - "DOMAIN-SUFFIX,minimaxi.com,中国大陆 AI"
+  - "DOMAIN-SUFFIX,modelbest.cn,中国大陆 AI"
+  - "DOMAIN-SUFFIX,modelscope.cn,中国大陆 AI"
+  - "DOMAIN-SUFFIX,moonshot.cn,中国大陆 AI"
+  - "DOMAIN-SUFFIX,qianwen.com,中国大陆 AI"
+  - "DOMAIN-SUFFIX,qianwenaiapi.com,中国大陆 AI"
+  - "DOMAIN-SUFFIX,sensenova.ai,中国大陆 AI"
+  - "DOMAIN-SUFFIX,sensenova.cn,中国大陆 AI"
+  - "DOMAIN-SUFFIX,siliconflow.cn,中国大陆 AI"
+  - "DOMAIN-SUFFIX,stepfun.com,中国大陆 AI"
+  - "DOMAIN-SUFFIX,tiangong.cn,中国大陆 AI"
+  - "DOMAIN-SUFFIX,volces.com,中国大陆 AI"
+  - "DOMAIN-SUFFIX,xf-yun.com,中国大陆 AI"
+  - "DOMAIN-SUFFIX,xfyun.cn,中国大陆 AI"
+  - "DOMAIN-SUFFIX,zhipuai.cn,中国大陆 AI"
+  - "DOMAIN,api.kimi.com,中国大陆 AI"
+  - "DOMAIN,api.minimax.chat,中国大陆 AI"
+  - "DOMAIN,dashscope.aliyuncs.com,中国大陆 AI"
+  - "DOMAIN,ernie.baidu.com,中国大陆 AI"
+  - "DOMAIN,hunyuan.tencentcloudapi.com,中国大陆 AI"
+  - "DOMAIN,jimeng.jianying.com,中国大陆 AI"
+  - "DOMAIN,klingai.com,中国大陆 AI"
+  - "DOMAIN,klingai.kuaishou.com,中国大陆 AI"
+  - "DOMAIN,mimo.mi.com,中国大陆 AI"
+  - "DOMAIN,mimo.xiaomi.com,中国大陆 AI"
+  - "DOMAIN,platform.kimi.com,中国大陆 AI"
+  - "DOMAIN,qianfan.baidubce.com,中国大陆 AI"
+  - "DOMAIN,tongyi.aliyun.com,中国大陆 AI"
+  - "DOMAIN,www.klingai.com,中国大陆 AI"
+  - "DOMAIN,yiyan.baidu.com,中国大陆 AI"
+
+  # ===== AI服务 =====
+  - "DOMAIN-SUFFIX,ap-northeast-1.maas.aliyuncs.com,AI服务"
+  - "DOMAIN-SUFFIX,ap-southeast-1.maas.aliyuncs.com,AI服务"
+  - "DOMAIN-SUFFIX,cn-hongkong.maas.aliyuncs.com,AI服务"
+  - "DOMAIN-SUFFIX,eu-central-1.maas.aliyuncs.com,AI服务"
+  - "DOMAIN-SUFFIX,hailuoai.video,AI服务"
+  - "DOMAIN-SUFFIX,kling.ai,AI服务"
+  - "DOMAIN-SUFFIX,us-east-1.maas.aliyuncs.com,AI服务"
+  - "DOMAIN-SUFFIX,minimax.io,AI服务"
+  - "DOMAIN-SUFFIX,modelscope.ai,AI服务"
+  - "DOMAIN-SUFFIX,moonshot.ai,AI服务"
+  - "DOMAIN-SUFFIX,qwen.ai,AI服务"
+  - "DOMAIN-SUFFIX,siliconflow.com,AI服务"
+  - "DOMAIN-SUFFIX,skywork.ai,AI服务"
+  - "DOMAIN-SUFFIX,stepfun.ai,AI服务"
+  - "DOMAIN-SUFFIX,z.ai,AI服务"
+  - "DOMAIN,api.kimi.ai,AI服务"
+  - "DOMAIN,cn-hongkong.dashscope.aliyuncs.com,AI服务"
+  - "DOMAIN,dashscope-intl.aliyuncs.com,AI服务"
+  - "DOMAIN,dashscope-us.aliyuncs.com,AI服务"
+  - "DOMAIN,platform.kimi.ai,AI服务"
+  - "DOMAIN,chat.openai.com.cdn.cloudflare.net,AI服务"
+  - "DOMAIN,openaicomproductionae4b.blob.core.windows.net,AI服务"
+  - "DOMAIN,self.events.data.microsoft.com,AI服务"
+  - "DOMAIN,gateway.bingviz.microsoft.net,AI服务"
+  - "DOMAIN,gateway.bingviz.microsoftapp.net,AI服务"
+  - "DOMAIN,o33249.ingest.sentry.io,AI服务"
+  - "DOMAIN,odc.officeapps.live.com,AI服务"
+  - "DOMAIN,openaicom-api-bdcpf8c6d2e9atf6.z01.azurefd.net,AI服务"
+  - "DOMAIN,static.xx.fbcdn.net,AI服务"
+  - "DOMAIN,ai.google.dev,AI服务"
+  - "DOMAIN,ai.meta.com,AI服务"
+  - "DOMAIN,aistudio.google.com,AI服务"
+  - "DOMAIN,api.msn.com,AI服务"
+  - "DOMAIN,api.statsig.com,AI服务"
+  - "DOMAIN,assets.msn.com,AI服务"
+  - "DOMAIN,cdn.usefathom.com,AI服务"
+  - "DOMAIN,copilot.microsoft.com,AI服务"
+  - "DOMAIN,developer.meta.com,AI服务"
+  - "DOMAIN,edgeservices.bing.com,AI服务"
+  - "DOMAIN,in.appcenter.ms,AI服务"
+  - "DOMAIN,location.microsoft.com,AI服务"
+  - "DOMAIN,notebooklm-pa.googleapis.com,AI服务"
+  - "DOMAIN,notebooklm.googleapis.com,AI服务"
+  - "DOMAIN,openai-api.arkoselabs.com,AI服务"
+  - "DOMAIN,production-openaicom-storage.azureedge.net,AI服务"
+  - "DOMAIN,r.bing.com,AI服务"
+  - "DOMAIN,services.bingapis.com,AI服务"
+  - "DOMAIN,static.cloudflareinsights.com,AI服务"
+  - "DOMAIN,sydney.bing.com,AI服务"
+  - "DOMAIN,www.bing.com,AI服务"
+  - "DOMAIN,browser-intake-datadoghq.com,AI服务"
+  - "DOMAIN-SUFFIX,openai.com.cdn.cloudflare.net,AI服务"
+  - "DOMAIN-SUFFIX,razie.aws.intellij.net,AI服务"
+  - "DOMAIN-SUFFIX,ai.google.dev,AI服务"
+  - "DOMAIN-SUFFIX,api.microsoftapp.net,AI服务"
+  - "DOMAIN-SUFFIX,auth.meta.com,AI服务"
+  - "DOMAIN-SUFFIX,bing-shopping.microsoft-falcon.io,AI服务"
+  - "DOMAIN-SUFFIX,challenges.cloudflare.com,AI服务"
+  - "DOMAIN-SUFFIX,chatgpt.livekit.cloud,AI服务"
+  - "DOMAIN-SUFFIX,client-api.arkoselabs.com,AI服务"
+  - "DOMAIN-SUFFIX,edgeservices.bing.com,AI服务"
+  - "DOMAIN-SUFFIX,events.statsigapi.net,AI服务"
+  - "DOMAIN-SUFFIX,graph.meta.com,AI服务"
+  - "DOMAIN-SUFFIX,host.livekit.cloud,AI服务"
+  - "DOMAIN-SUFFIX,meta-agents-apps.workers.dev,AI服务"
+  - "DOMAIN-SUFFIX,notebooklm.google.com,AI服务"
+  - "DOMAIN-SUFFIX,openaiapi-site.azureedge.net,AI服务"
+  - "DOMAIN-SUFFIX,openaicom.imgix.net,AI服务"
+  - "DOMAIN-SUFFIX,production-openaicom-storage.azureedge.net,AI服务"
+  - "DOMAIN-SUFFIX,servd-anthropic-website.b-cdn.net,AI服务"
+  - "DOMAIN-SUFFIX,sydney.bing.com,AI服务"
+  - "DOMAIN-SUFFIX,turn.livekit.cloud,AI服务"
+  - "DOMAIN-SUFFIX,ai.com,AI服务"
+  - "DOMAIN-SUFFIX,algolia.net,AI服务"
+  - "DOMAIN-SUFFIX,anthropic.com,AI服务"
+  - "DOMAIN-SUFFIX,anysphere.co,AI服务"
+  - "DOMAIN-SUFFIX,auth0.com,AI服务"
+  - "DOMAIN-SUFFIX,bingapis.com,AI服务"
+  - "DOMAIN-SUFFIX,character.ai,AI服务"
+  - "DOMAIN-SUFFIX,characterai.io,AI服务"
+  - "DOMAIN-SUFFIX,chat.com,AI服务"
+  - "DOMAIN-SUFFIX,chatgpt.com,AI服务"
+  - "DOMAIN-SUFFIX,claude.ai,AI服务"
+  - "DOMAIN-SUFFIX,claudeusercontent.com,AI服务"
+  - "DOMAIN-SUFFIX,codeium.com,AI服务"
+  - "DOMAIN-SUFFIX,copy.ai,AI服务"
+  - "DOMAIN-SUFFIX,cursor.com,AI服务"
+  - "DOMAIN-SUFFIX,cursor.sh,AI服务"
+  - "DOMAIN-SUFFIX,deepmind.google,AI服务"
+  - "DOMAIN-SUFFIX,dreamstudio.ai,AI服务"
+  - "DOMAIN-SUFFIX,ecto1usercontent.com,AI服务"
+  - "DOMAIN-SUFFIX,elevenlabs.com,AI服务"
+  - "DOMAIN-SUFFIX,elevenlabs.io,AI服务"
+  - "DOMAIN-SUFFIX,etbrains.ai,AI服务"
+  - "DOMAIN-SUFFIX,featuregates.org,AI服务"
+  - "DOMAIN-SUFFIX,gamma.app,AI服务"
+  - "DOMAIN-SUFFIX,generativeai.google,AI服务"
+  - "DOMAIN-SUFFIX,grok.com,AI服务"
+  - "DOMAIN-SUFFIX,groq.com,AI服务"
+  - "DOMAIN-SUFFIX,groqcloud.com,AI服务"
+  - "DOMAIN-SUFFIX,hf.co,AI服务"
+  - "DOMAIN-SUFFIX,huggingface.co,AI服务"
+  - "DOMAIN-SUFFIX,huggingfacehub.com,AI服务"
+  - "DOMAIN-SUFFIX,identrust.com,AI服务"
+  - "DOMAIN-SUFFIX,intercom.io,AI服务"
+  - "DOMAIN-SUFFIX,intercomcdn.com,AI服务"
+  - "DOMAIN-SUFFIX,jasper.ai,AI服务"
+  - "DOMAIN-SUFFIX,launchdarkly.com,AI服务"
+  - "DOMAIN-SUFFIX,meta.ai,AI服务"
+  - "DOMAIN-SUFFIX,meta.com,AI服务"
+  - "DOMAIN-SUFFIX,metaaiusercontent.com,AI服务"
+  - "DOMAIN-SUFFIX,midjourney.com,AI服务"
+  - "DOMAIN-SUFFIX,mistral.ai,AI服务"
+  - "DOMAIN-SUFFIX,muse.ai,AI服务"
+  - "DOMAIN-SUFFIX,notebooklm.google,AI服务"
+  - "DOMAIN-SUFFIX,oaistatic.com,AI服务"
+  - "DOMAIN-SUFFIX,oaiusercontent.com,AI服务"
+  - "DOMAIN-SUFFIX,observeit.net,AI服务"
+  - "DOMAIN-SUFFIX,openai.com,AI服务"
+  - "DOMAIN-SUFFIX,perplexity.ai,AI服务"
+  - "DOMAIN-SUFFIX,perplexity.com,AI服务"
+  - "DOMAIN-SUFFIX,phind.com,AI服务"
+  - "DOMAIN-SUFFIX,poe.com,AI服务"
+  - "DOMAIN-SUFFIX,poecdn.net,AI服务"
+  - "DOMAIN-SUFFIX,pplx.ai,AI服务"
+  - "DOMAIN-SUFFIX,razie.ai,AI服务"
+  - "DOMAIN-SUFFIX,replit.com,AI服务"
+  - "DOMAIN-SUFFIX,replit.dev,AI服务"
+  - "DOMAIN-SUFFIX,runwayml.cloud,AI服务"
+  - "DOMAIN-SUFFIX,runwayml.com,AI服务"
+  - "DOMAIN-SUFFIX,segment.io,AI服务"
+  - "DOMAIN-SUFFIX,sentry.io,AI服务"
+  - "DOMAIN-SUFFIX,sora.com,AI服务"
+  - "DOMAIN-SUFFIX,stability.ai,AI服务"
+  - "DOMAIN-SUFFIX,statsig.com,AI服务"
+  - "DOMAIN-SUFFIX,stripe.com,AI服务"
+  - "DOMAIN-SUFFIX,suno.ai,AI服务"
+  - "DOMAIN-SUFFIX,suno.com,AI服务"
+  - "DOMAIN-SUFFIX,tome.app,AI服务"
+  - "DOMAIN-SUFFIX,udio.com,AI服务"
+  - "DOMAIN-SUFFIX,windsurf.com,AI服务"
+  - "DOMAIN-SUFFIX,x.ai,AI服务"
+  - "DOMAIN-SUFFIX,xai.com,AI服务"
+  - "DOMAIN-SUFFIX,you.com,AI服务"
+  - "DOMAIN-SUFFIX,alphafoldserver.com,AI服务"
+  - "DOMAIN-SUFFIX,evolutionaryscale.ai,AI服务"
+  - "DOMAIN-SUFFIX,dify.ai,AI服务"
+
+  # ===== 静态资源 =====
+  - "RULE-SET,StaticResources,静态资源"
+  - "RULE-SET,CDNResources,静态资源"
+  - "RULE-SET,AdditionalCDNResources,静态资源"
+
+  # ===== 哔哩哔哩 =====
+  - "DOMAIN,apiintl.biliapi.net,哔哩哔哩"
+  - "DOMAIN,upos-hz-mirrorakam.akamaized.net,哔哩哔哩"
+  - "DOMAIN-SUFFIX,acg.tv,哔哩哔哩"
+  - "DOMAIN-SUFFIX,acgvideo.com,哔哩哔哩"
+  - "DOMAIN-SUFFIX,b23.tv,哔哩哔哩"
+  - "DOMAIN-SUFFIX,bigfun.cn,哔哩哔哩"
+  - "DOMAIN-SUFFIX,bigfunapp.cn,哔哩哔哩"
+  - "DOMAIN-SUFFIX,biliapi.com,哔哩哔哩"
+  - "DOMAIN-SUFFIX,biliapi.net,哔哩哔哩"
+  - "DOMAIN-SUFFIX,bilibili.com,哔哩哔哩"
+  - "DOMAIN-SUFFIX,bilibili.tv,哔哩哔哩"
+  - "DOMAIN-SUFFIX,biligame.com,哔哩哔哩"
+  - "DOMAIN-SUFFIX,biligame.net,哔哩哔哩"
+  - "DOMAIN-SUFFIX,bilivideo.cn,哔哩哔哩"
+  - "DOMAIN-SUFFIX,bilivideo.com,哔哩哔哩"
+  - "DOMAIN-SUFFIX,hdslb.com,哔哩哔哩"
+  - "DOMAIN-SUFFIX,im9.com,哔哩哔哩"
+  - "DOMAIN-SUFFIX,smtcdns.net,哔哩哔哩"
+
+  # ===== 巴哈姆特 =====
+  - "DOMAIN,gamer-cds.cdn.hinet.net,巴哈姆特"
+  - "DOMAIN,gamer2-cds.cdn.hinet.net,巴哈姆特"
+  - "DOMAIN,bahamut.akamaized.net,巴哈姆特"
+  - "DOMAIN-SUFFIX,bahamut.com.tw,巴哈姆特"
+  - "DOMAIN-SUFFIX,gamer.com.tw,巴哈姆特"
+
+  # ===== Youtube =====
+  - "DOMAIN,yt3.ggpht.com,Youtube"
+  - "DOMAIN-SUFFIX,youtube.com,Youtube"
+  - "DOMAIN-SUFFIX,youtube-nocookie.com,Youtube"
+  - "DOMAIN-SUFFIX,youtubei.googleapis.com,Youtube"
+  - "DOMAIN-SUFFIX,googlevideo.com,Youtube"
+  - "DOMAIN-SUFFIX,gvt2.com,Youtube"
+  - "DOMAIN-SUFFIX,youtu.be,Youtube"
+  - "DOMAIN-SUFFIX,yt.be,Youtube"
+  - "DOMAIN-SUFFIX,ytimg.com,Youtube"
+
+  # ===== Netflix =====
+  - "DOMAIN,netflix.com.edgesuite.net,Netflix"
+  - "DOMAIN-SUFFIX,fast.com,Netflix"
+  - "DOMAIN-SUFFIX,netflix.com,Netflix"
+  - "DOMAIN-SUFFIX,netflix.net,Netflix"
+  - "DOMAIN-SUFFIX,nflxext.com,Netflix"
+  - "DOMAIN-SUFFIX,nflximg.com,Netflix"
+  - "DOMAIN-SUFFIX,nflximg.net,Netflix"
+  - "DOMAIN-SUFFIX,nflxso.net,Netflix"
+  - "DOMAIN-SUFFIX,nflxvideo.net,Netflix"
+
+  # ===== TikTok =====
+  - "RULE-SET,TikTok,TikTok"
+
+  # ===== Telegram =====
+  - "DOMAIN-SUFFIX,t.me,Telegram"
+  - "DOMAIN-SUFFIX,tdesktop.com,Telegram"
+  - "DOMAIN-SUFFIX,telegra.ph,Telegram"
+  - "DOMAIN-SUFFIX,telegram.me,Telegram"
+  - "DOMAIN-SUFFIX,telegram.org,Telegram"
+  - "DOMAIN-SUFFIX,telesco.pe,Telegram"
+  - "IP-CIDR,91.108.4.0/22,Telegram,no-resolve"
+  - "IP-CIDR,91.108.8.0/22,Telegram,no-resolve"
+  - "IP-CIDR,91.108.12.0/22,Telegram,no-resolve"
+  - "IP-CIDR,91.108.16.0/22,Telegram,no-resolve"
+  - "IP-CIDR,91.108.20.0/22,Telegram,no-resolve"
+  - "IP-CIDR,91.108.56.0/22,Telegram,no-resolve"
+  - "IP-CIDR,149.154.160.0/20,Telegram,no-resolve"
+
+  # ===== Twitter =====
+  - "DOMAIN-SUFFIX,twitter.com,Twitter"
+  - "DOMAIN-SUFFIX,x.com,Twitter"
+  - "DOMAIN-SUFFIX,periscope.tv,Twitter"
+  - "DOMAIN-SUFFIX,pscp.tv,Twitter"
+  - "DOMAIN-SUFFIX,t.co,Twitter"
+  - "DOMAIN-SUFFIX,twimg.co,Twitter"
+  - "DOMAIN-SUFFIX,twimg.com,Twitter"
+  - "DOMAIN-SUFFIX,twimg.org,Twitter"
+  - "DOMAIN-SUFFIX,twitpic.com,Twitter"
+  - "DOMAIN-SUFFIX,vine.co,Twitter"
+
+  # ===== Github =====
+  - "DOMAIN-SUFFIX,github.com,Github"
+  - "DOMAIN-SUFFIX,githubusercontent.com,Github"
+  - "DOMAIN-SUFFIX,githubassets.com,Github"
+  - "DOMAIN-SUFFIX,github.io,Github"
+  - "DOMAIN-SUFFIX,github.dev,Github"
+  - "DOMAIN-SUFFIX,ghcr.io,Github"
+
+  # ===== 苹果服务 =====
+  - "DOMAIN,apple.comscoreresearch.com,苹果服务"
+  - "DOMAIN-SUFFIX,apple.com.cn,苹果服务"
+  - "DOMAIN-SUFFIX,icloud.com.cn,苹果服务"
+  - "DOMAIN-SUFFIX,aaplimg.com,苹果服务"
+  - "DOMAIN-SUFFIX,akadns.net,苹果服务"
+  - "DOMAIN-SUFFIX,apple-cloudkit.com,苹果服务"
+  - "DOMAIN-SUFFIX,apple-mapkit.com,苹果服务"
+  - "DOMAIN-SUFFIX,apple.co,苹果服务"
+  - "DOMAIN-SUFFIX,apple.com,苹果服务"
+  - "DOMAIN-SUFFIX,apple.news,苹果服务"
+  - "DOMAIN-SUFFIX,appstore.com,苹果服务"
+  - "DOMAIN-SUFFIX,cdn-apple.com,苹果服务"
+  - "DOMAIN-SUFFIX,crashlytics.com,苹果服务"
+  - "DOMAIN-SUFFIX,icloud-content.com,苹果服务"
+  - "DOMAIN-SUFFIX,icloud.com,苹果服务"
+  - "DOMAIN-SUFFIX,itunes.com,苹果服务"
+  - "DOMAIN-SUFFIX,me.com,苹果服务"
+  - "DOMAIN-SUFFIX,mzstatic.com,苹果服务"
+
+  # ===== 微软服务 =====
+  - "DOMAIN-SUFFIX,microsoft.com,微软服务"
+  - "DOMAIN-SUFFIX,live.com,微软服务"
+  - "DOMAIN-SUFFIX,outlook.com,微软服务"
+  - "DOMAIN-SUFFIX,office.com,微软服务"
+  - "DOMAIN-SUFFIX,office365.com,微软服务"
+  - "DOMAIN-SUFFIX,msn.com,微软服务"
+  - "DOMAIN-SUFFIX,bing.com,微软服务"
+  - "DOMAIN-SUFFIX,onedrive.com,微软服务"
+  - "DOMAIN-SUFFIX,oneclient.sfx.ms,微软服务"
+  - "DOMAIN-SUFFIX,photos.live.com,微软服务"
+  - "DOMAIN-SUFFIX,spoprod-a.akamaihd.net,微软服务"
+  - "DOMAIN-SUFFIX,storage.live.com,微软服务"
+  - "DOMAIN-SUFFIX,storage.msn.com,微软服务"
+  - "DOMAIN-SUFFIX,livefilestore.com,微软服务"
+  - "DOMAIN-SUFFIX,sharepoint.com,微软服务"
+  - "DOMAIN-SUFFIX,sharepointonline.com,微软服务"
+
+  # ===== 谷歌服务 =====
+  - "DOMAIN,alt1-mtalk.google.com,谷歌服务"
+  - "DOMAIN,alt2-mtalk.google.com,谷歌服务"
+  - "DOMAIN,alt3-mtalk.google.com,谷歌服务"
+  - "DOMAIN,alt4-mtalk.google.com,谷歌服务"
+  - "DOMAIN,alt5-mtalk.google.com,谷歌服务"
+  - "DOMAIN,alt6-mtalk.google.com,谷歌服务"
+  - "DOMAIN,alt7-mtalk.google.com,谷歌服务"
+  - "DOMAIN,alt8-mtalk.google.com,谷歌服务"
+  - "DOMAIN,mtalk.google.com,谷歌服务"
+  - "DOMAIN-SUFFIX,google.com,谷歌服务"
+  - "DOMAIN-SUFFIX,googleapis.com,谷歌服务"
+  - "DOMAIN-SUFFIX,gstatic.com,谷歌服务"
+  - "DOMAIN-SUFFIX,ggpht.com,谷歌服务"
+
+  # ===== 1. 🇺🇸美国节点（学术特定站点）=====
+  - "DOMAIN-SUFFIX,ucsf.edu,🇺🇸美国节点"
+  - "DOMAIN-SUFFIX,ks.uiuc.edu,🇺🇸美国节点"
+  - "DOMAIN-SUFFIX,pubs.rsc.org,🇺🇸美国节点"
+  - "DOMAIN-SUFFIX,rosettacommons.org,🇺🇸美国节点"
 
   # ===== 2. 直连例外（放在代理规则之前）=====
   - "DOMAIN-SUFFIX,jianguoyun.com,DIRECT"
+  - "RULE-SET,SteamFix,DIRECT"
 
   # ===== 3. 学术 / 文献 / 出版 =====
-  - "DOMAIN-SUFFIX,biorxiv.org,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,elifesciences.org,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,ebi.ac.uk,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,ethz.ch,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,jhu.edu,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,msu.edu,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,ncsu.edu,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,scripps.edu,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,uthct.edu,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,uu.nl,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,polizzilab.org,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,imagej.net,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,rcsb.org,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,figshare.com,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,chem.libretexts.org,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,sciencedirect.com,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,arxiv.org,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,biorender.com,🌐跨订阅-手动选择"
+  - "DOMAIN-SUFFIX,biorxiv.org,通用节点"
+  - "DOMAIN-SUFFIX,elifesciences.org,通用节点"
+  - "DOMAIN-SUFFIX,ebi.ac.uk,通用节点"
+  - "DOMAIN-SUFFIX,ethz.ch,通用节点"
+  - "DOMAIN-SUFFIX,jhu.edu,通用节点"
+  - "DOMAIN-SUFFIX,msu.edu,通用节点"
+  - "DOMAIN-SUFFIX,ncsu.edu,通用节点"
+  - "DOMAIN-SUFFIX,scripps.edu,通用节点"
+  - "DOMAIN-SUFFIX,uthct.edu,通用节点"
+  - "DOMAIN-SUFFIX,uu.nl,通用节点"
+  - "DOMAIN-SUFFIX,polizzilab.org,通用节点"
+  - "DOMAIN-SUFFIX,imagej.net,通用节点"
+  - "DOMAIN-SUFFIX,rcsb.org,通用节点"
+  - "DOMAIN-SUFFIX,figshare.com,通用节点"
+  - "DOMAIN-SUFFIX,chem.libretexts.org,通用节点"
+  - "DOMAIN-SUFFIX,sciencedirect.com,通用节点"
+  - "DOMAIN-SUFFIX,arxiv.org,通用节点"
+  - "DOMAIN-SUFFIX,biorender.com,通用节点"
 
-  # ===== 4. AI / 科研计算 =====
-  - "DOMAIN-SUFFIX,alphafoldserver.com,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,evolutionaryscale.ai,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,huggingface.co,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,dify.ai,🌐跨订阅-手动选择"
+  # ===== 4. 开发 / 包管理 / 工具 =====
+  - "DOMAIN-SUFFIX,pypi.org,通用节点"
+  - "DOMAIN-SUFFIX,pytorch.org,通用节点"
+  - "DOMAIN-SUFFIX,plotly.com,通用节点"
+  - "DOMAIN-SUFFIX,docker.io,通用节点"
+  - "DOMAIN,deb.debian.org,通用节点"
+  - "DOMAIN-SUFFIX,brew.sh,通用节点"
+  - "DOMAIN-SUFFIX,formulae.brew.sh,通用节点"
+  - "DOMAIN-SUFFIX,jsdata.org,通用节点"
+  - "DOMAIN-SUFFIX,typesafe.ai,通用节点"
+  - "DOMAIN-SUFFIX,obsidian.md,通用节点"
+  - "DOMAIN-SUFFIX,openbb.co,通用节点"
+  - "DOMAIN-SUFFIX,tradingview.com,通用节点"
 
-  # ===== 5. 开发 / 包管理 / 工具 =====
-  - "DOMAIN-SUFFIX,github.com,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,pypi.org,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,pytorch.org,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,plotly.com,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,docker.io,🌐跨订阅-手动选择"
-  - "DOMAIN,deb.debian.org,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,brew.sh,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,formulae.brew.sh,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,jsdata.org,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,typesafe.ai,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,obsidian.md,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,openbb.co,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,tradingview.com,🌐跨订阅-手动选择"
+  # ===== 5. 文献获取（域名常变，按关键字兜住）=====
+  - "DOMAIN-SUFFIX,libgen.is,通用节点"
+  - "DOMAIN-SUFFIX,library.lol,通用节点"
+  - "DOMAIN-SUFFIX,annas-archive.org,通用节点"
+  - "DOMAIN-KEYWORD,libgen,通用节点"
+  - "DOMAIN-KEYWORD,zlibrary,通用节点"
+  - "DOMAIN-KEYWORD,evolutionary-scale,通用节点"
 
-  # ===== 6. 文献获取（域名常变，按关键字兜住）=====
-  - "DOMAIN-SUFFIX,libgen.is,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,library.lol,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,annas-archive.org,🌐跨订阅-手动选择"
-  - "DOMAIN-KEYWORD,libgen,🌐跨订阅-手动选择"
-  - "DOMAIN-KEYWORD,zlibrary,🌐跨订阅-手动选择"
-  - "DOMAIN-KEYWORD,evolutionary-scale,🌐跨订阅-手动选择"
+  # ===== 6. 游戏平台 =====
+  - "DOMAIN-SUFFIX,battle.net,通用节点"
+  - "DOMAIN-SUFFIX,battlenet.com.cn,通用节点"
+  - "DOMAIN-SUFFIX,blizzard.com,通用节点"
+  - "DOMAIN-SUFFIX,blizzard.cn,通用节点"
+  - "DOMAIN-SUFFIX,blzstatic.cn,通用节点"
+  - "DOMAIN-SUFFIX,steampowered.com,通用节点"
+  - "DOMAIN-SUFFIX,steamstatic.com,通用节点"
 
-  # ===== 7. 游戏平台 =====
-  - "DOMAIN-SUFFIX,battle.net,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,battlenet.com.cn,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,blizzard.com,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,blizzard.cn,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,blzstatic.cn,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,steampowered.com,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,steamstatic.com,🌐跨订阅-手动选择"
+  # ===== 7. 外设 / 其他站点 =====
+  - "DOMAIN-SUFFIX,logitech.io,通用节点"
+  - "DOMAIN-SUFFIX,logi.com,通用节点"
+  - "DOMAIN-SUFFIX,logitechg.com,通用节点"
+  - "DOMAIN-SUFFIX,reddit.com,通用节点"
+  - "DOMAIN-SUFFIX,openstreetmap.org,通用节点"
+  - "DOMAIN-SUFFIX,eastmoney.com,通用节点"
 
-  # ===== 8. 外设 / 其他站点 =====
-  - "DOMAIN-SUFFIX,logitech.io,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,logi.com,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,logitechg.com,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,reddit.com,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,openstreetmap.org,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,eastmoney.com,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,google.com,🌐跨订阅-手动选择"
+  # ===== 8. 机场自有域名 =====
+  - "DOMAIN-SUFFIX,haita.io,通用节点"
+  - "DOMAIN-SUFFIX,flyingbird.pro,通用节点"
+  - "DOMAIN-SUFFIX,heiziv.flyb-aff01.com,通用节点"
+  - "DOMAIN-SUFFIX,dg1.top,通用节点"
 
-  # ===== 9. 机场自有域名（换机场后删掉即可，留着也无害）=====
-  - "DOMAIN-SUFFIX,haita.io,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,flyingbird.pro,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,heiziv.flyb-aff01.com,🌐跨订阅-手动选择"
-  - "DOMAIN-SUFFIX,dg1.top,🌐跨订阅-手动选择"
-
-  # ===== 10. 网易云音乐：直连（原「163.com 走代理」段已作废）=====
-  # 这一段以前是 163.com / netease.com → 代理。它在订阅自带的
-  # `DOMAIN-SUFFIX,163.com,DIRECT` 之前命中，等于把整片网易推到海外出口 ——
-  # 网易云音乐于是灰歌 / 加载失败 / 提示「由于版权限制无法播放」。
-  # 客户端要同时访问接口、封面、音频三套域名，漏一个就出问题，故整片放行：
-  - "DOMAIN-SUFFIX,music.163.com,DIRECT"     # 接口 / 网页 / clientlog / apm
-  - "DOMAIN-SUFFIX,music.126.net,DIRECT"     # 音频 CDN：p1/p2/m701/m801.music.126.net
-  - "DOMAIN-SUFFIX,126.net,DIRECT"           # 网易 CDN 总域（音频 + 图片）
-  - "DOMAIN-SUFFIX,127.net,DIRECT"           # NOS 头像 / 图床
-  - "DOMAIN-SUFFIX,163yun.com,DIRECT"        # 网易云 / NOS
-  - "DOMAIN-SUFFIX,163.com,DIRECT"           # 网易邮箱、新闻等同族站点（本来就该直连）
+  # ===== 9. 网易云音乐：直连 =====
+  - "DOMAIN-SUFFIX,music.163.com,DIRECT"
+  - "DOMAIN-SUFFIX,music.126.net,DIRECT"
+  - "DOMAIN-SUFFIX,126.net,DIRECT"
+  - "DOMAIN-SUFFIX,127.net,DIRECT"
+  - "DOMAIN-SUFFIX,163yun.com,DIRECT"
+  - "DOMAIN-SUFFIX,163.com,DIRECT"
   - "DOMAIN-SUFFIX,netease.com,DIRECT"
 
-  # ===================================================================
-  # 11. 地域确定性：GeoIP（目标 IP 归属，MaxMind 判定，与订阅无关）
-  # ===================================================================
+  # ===== 10. 地域确定性：GeoIP + MATCH 兜底 =====
   - "GEOIP,LAN,DIRECT,no-resolve"
   - "GEOIP,CN,DIRECT"
-
-  # —— 可选：按目标国就近出口。启用后，命中该国 IP 的连接会走上面同名的
-  #    地区组（会盖过订阅自己的「苹果服务 / 微软服务 / Netflix」等细分规则），
-  #    想去掉注释先确认这个副作用能接受。
-  # - "GEOIP,US,🇺🇸跨订阅-美国"
-  # - "GEOIP,JP,🇯🇵跨订阅-日本"
-  # - "GEOIP,HK,🇭🇰跨订阅-香港"
-  # - "GEOIP,SG,🇸🇬跨订阅-新加坡"
-  # - "GEOIP,TW,🇹🇼跨订阅-台湾"
-  # - "GEOIP,KR,🇰🇷跨订阅-韩国"
-  # - "GEOIP,GB,🇬🇧跨订阅-英国"
+  - "MATCH,通用节点"

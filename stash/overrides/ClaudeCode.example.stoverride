@@ -3,7 +3,7 @@
 # 用法：复制为 ClaudeCode.stoverride，替换下方 «...» 占位符为你的真实中转节点信息，
 #       放入 iCloud Drive 的 Stash/override 目录并在 Stash 中启用。
 #       （ClaudeCode.stoverride 已在 .gitignore 中排除，切勿将真实凭据提交到仓库）
-# 依赖 addons_通用分流.stoverride 里的「🇺🇸跨订阅-美国」等节点组（地区组同一套 filter）
+# 独立定义自建节点与拨号组，建议在 Stash 覆写列表中排在 General.stoverride 之后启用
 # =====================================================================
 name: Claude Code 专属出口
 desc: 自建节点 custom-CC 经「🛫跨订阅-CC 拨号」组（排除大陆/香港节点，测速目标即 CC 中转）拨号；Claude / Stripe 固定走美国长效 IP
