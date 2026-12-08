@@ -6540,6 +6540,8 @@ proxy-groups:
   - 新加坡节点
   - 日本节点
   - 美国节点
+  - 韩国节点
+  - 英国节点
   - 手动选择
   - DIRECT
 - name: Antigravity
@@ -6558,6 +6560,8 @@ proxy-groups:
   proxies:
   - 选择代理
   - 美国节点
+  - 韩国节点
+  - 英国节点
   - 香港节点
   - 台湾节点
   - 新加坡节点
@@ -6825,6 +6829,8 @@ proxy-groups:
   - 新加坡节点
   - 日本节点
   - 美国节点
+  - 韩国节点
+  - 英国节点
   interval: 60
   tolerance: 20
 - name: 故障转移
@@ -6837,6 +6843,8 @@ proxy-groups:
   - 新加坡节点
   - 日本节点
   - 美国节点
+  - 韩国节点
+  - 英国节点
   interval: 60
   tolerance: 20
 - name: 香港节点
@@ -6876,6 +6884,22 @@ proxy-groups:
   type: url-test
   include-all: true
   filter: 🇺🇸|🇺🇲|美国|美國|\|US\|
+  url: https://cp.cloudflare.com
+  interval: 60
+  tolerance: 20
+- name: 韩国节点
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Korea.png
+  type: url-test
+  include-all: true
+  filter: 🇰🇷|韩国|韓國|首尔|首爾|\|KR\|
+  url: https://cp.cloudflare.com
+  interval: 60
+  tolerance: 20
+- name: 英国节点
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/United_Kingdom.png
+  type: url-test
+  include-all: true
+  filter: 🇬🇧|英国|英國|伦敦|倫敦|\|UK\||\|GB\|
   url: https://cp.cloudflare.com
   interval: 60
   tolerance: 20
@@ -6921,3 +6945,5 @@ proxy-groups:
   - 新加坡节点
   - 日本节点
   - 美国节点
+  - 韩国节点
+  - 英国节点

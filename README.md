@@ -130,7 +130,7 @@ install 做的事，按顺序：
 5. `mihomo -t` 校验候选配置。容器还没起时用宿主机二进制的 `-d data` 就地校验（所以 geo 数据必须一起拷）。
 6. 起容器，等 control API 返回 200（新实例的 profile 列表就是空数组，不能拿真值判断）。
 7. 写入 Merge 与基础配置，激活基础配置，等 provider 拉到节点。
-8. 跑完整验收（见下），把当前 38 条策略组选择存进 `state.json`，写 `deployment.json`。
+8. 跑完整验收（见下），把当前 40 条策略组选择存进 `state.json`，写 `deployment.json`。
 9. 装 `metacubexd-rules-sync.timer`，每小时同步一次。
 
 ## 同步：只收敛，不打补丁
