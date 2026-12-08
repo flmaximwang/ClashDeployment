@@ -108,6 +108,77 @@ rules:
 - DOMAIN-SUFFIX,discord.media,选择代理
 - RULE-SET,ADBlock,广告拦截
 - RULE-SET,AdditionalFilter,广告拦截
+# 学术服务（出版 / 文献库 / 预印本 / 学术索引；可在策略页整体切 DIRECT）。
+# 必须早于下方 GEOSITE,google 与 gfwlist dump，否则 scholar.google.com 会被谷歌服务 / 选择代理抢走。
+# 中国境内学术站点（知网、万方、维普等）不在此列，继续由 cnki 显式规则与 GEOIP,CN,DIRECT 处理。
+- DOMAIN,scholar.google.com,学术服务
+- DOMAIN-SUFFIX,ncbi.nlm.nih.gov,学术服务
+- DOMAIN-SUFFIX,europepmc.org,学术服务
+- DOMAIN-SUFFIX,clinicaltrials.gov,学术服务
+- DOMAIN-SUFFIX,doi.org,学术服务
+- DOMAIN-SUFFIX,dx.doi.org,学术服务
+- DOMAIN-SUFFIX,crossref.org,学术服务
+- DOMAIN-SUFFIX,openalex.org,学术服务
+- DOMAIN-SUFFIX,semanticscholar.org,学术服务
+- DOMAIN-SUFFIX,researchgate.net,学术服务
+- DOMAIN-SUFFIX,webofscience.com,学术服务
+- DOMAIN-SUFFIX,clarivate.com,学术服务
+- DOMAIN-SUFFIX,scopus.com,学术服务
+- DOMAIN-SUFFIX,elsevier.com,学术服务
+- DOMAIN-SUFFIX,sciencedirect.com,学术服务
+- DOMAIN-SUFFIX,cell.com,学术服务
+- DOMAIN-SUFFIX,thelancet.com,学术服务
+- DOMAIN-SUFFIX,nature.com,学术服务
+- DOMAIN-SUFFIX,springer.com,学术服务
+- DOMAIN-SUFFIX,springernature.com,学术服务
+- DOMAIN-SUFFIX,biomedcentral.com,学术服务
+- DOMAIN-SUFFIX,wiley.com,学术服务
+- DOMAIN-SUFFIX,science.org,学术服务
+- DOMAIN-SUFFIX,pnas.org,学术服务
+- DOMAIN-SUFFIX,nejm.org,学术服务
+- DOMAIN-SUFFIX,jamanetwork.com,学术服务
+- DOMAIN-SUFFIX,bmj.com,学术服务
+- DOMAIN-SUFFIX,jstor.org,学术服务
+- DOMAIN-SUFFIX,tandfonline.com,学术服务
+- DOMAIN-SUFFIX,sagepub.com,学术服务
+- DOMAIN-SUFFIX,oup.com,学术服务
+- DOMAIN-SUFFIX,cambridge.org,学术服务
+- DOMAIN-SUFFIX,ieee.org,学术服务
+- DOMAIN-SUFFIX,acm.org,学术服务
+- DOMAIN-SUFFIX,acs.org,学术服务
+- DOMAIN-SUFFIX,rsc.org,学术服务
+- DOMAIN-SUFFIX,arxiv.org,学术服务
+- DOMAIN-SUFFIX,biorxiv.org,学术服务
+- DOMAIN-SUFFIX,medrxiv.org,学术服务
+- DOMAIN-SUFFIX,chemrxiv.org,学术服务
+- DOMAIN-SUFFIX,ssrn.com,学术服务
+- DOMAIN-SUFFIX,elifesciences.org,学术服务
+- DOMAIN-SUFFIX,frontiersin.org,学术服务
+- DOMAIN-SUFFIX,mdpi.com,学术服务
+- DOMAIN-SUFFIX,plos.org,学术服务
+- DOMAIN-SUFFIX,ebi.ac.uk,学术服务
+- DOMAIN-SUFFIX,rcsb.org,学术服务
+- DOMAIN-SUFFIX,figshare.com,学术服务
+- DOMAIN-SUFFIX,chem.libretexts.org,学术服务
+- DOMAIN-SUFFIX,imagej.net,学术服务
+- DOMAIN-SUFFIX,biorender.com,学术服务
+- DOMAIN-SUFFIX,rosettacommons.org,学术服务
+- DOMAIN-SUFFIX,ucsf.edu,学术服务
+- DOMAIN-SUFFIX,ks.uiuc.edu,学术服务
+- DOMAIN-SUFFIX,ethz.ch,学术服务
+- DOMAIN-SUFFIX,jhu.edu,学术服务
+- DOMAIN-SUFFIX,msu.edu,学术服务
+- DOMAIN-SUFFIX,ncsu.edu,学术服务
+- DOMAIN-SUFFIX,scripps.edu,学术服务
+- DOMAIN-SUFFIX,uthct.edu,学术服务
+- DOMAIN-SUFFIX,uu.nl,学术服务
+- DOMAIN-SUFFIX,polizzilab.org,学术服务
+- DOMAIN-SUFFIX,libgen.is,学术服务
+- DOMAIN-SUFFIX,library.lol,学术服务
+- DOMAIN-SUFFIX,annas-archive.org,学术服务
+- DOMAIN-KEYWORD,libgen,学术服务
+- DOMAIN-KEYWORD,zlibrary,学术服务
+- DOMAIN-KEYWORD,evolutionary-scale,学术服务
 # Mainland China AI endpoints.
 - DOMAIN-SUFFIX,baichuan-ai.com,中国大陆 AI
 - DOMAIN-SUFFIX,bigmodel.cn,中国大陆 AI
@@ -6481,6 +6552,18 @@ proxy-groups:
   - 新加坡节点
   - 日本节点
   - 手动选择
+- name: 学术服务
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Bookpedia.png
+  type: select
+  proxies:
+  - 选择代理
+  - 美国节点
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 手动选择
+  - DIRECT
 - name: 中国大陆 AI
   icon: https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.102.0/icons/deepseek-color.svg
   type: select
@@ -6806,6 +6889,7 @@ proxy-groups:
   - 静态资源
   - AI服务
   - Antigravity
+  - 学术服务
   - 中国大陆 AI
   - 加密货币
   - 金融服务

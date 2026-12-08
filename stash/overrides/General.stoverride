@@ -3,6 +3,7 @@
 # 合并来源：addons_FlyingBird / addons_Haita / addons_RenzheCloud / addons_魔戒
 #          + AutoHop.stoverride（2026-10-24 合并）
 #          + ClashDeployment/config/shared-rules.yaml（2026-12-06 同步特殊策略组与规则）
+#          + 2026-12-08 学术 / 出版 / 文献统一收敛到「学术服务」策略组（含 DIRECT 可切）
 #
 # 四条原则：
 #   1. 不引用任何机场自带的策略组名。换订阅、换机场都不用改这份文件。
@@ -14,9 +15,9 @@
 # 命名约定：
 #   · 通用出口：通用节点 / 自动选择 / 手动选择
 #   · 地区组：🇭🇰香港节点 / 🏝️台湾节点 / 🇯🇵日本节点 / 🇸🇬新加坡节点 / 🇺🇸美国节点 / 🇰🇷韩国节点 / 🇬🇧英国节点
-#   · 特殊策略组：Google AI / AI服务 / 中国大陆 AI / 静态资源 / 苹果服务 / 谷歌服务 /
-#                微软服务 / Github / 哔哩哔哩 / 巴哈姆特 / Youtube / Netflix /
-#                TikTok / Telegram / Twitter / 广告拦截
+#   · 特殊策略组：Google AI / 学术服务 / AI服务 / 中国大陆 AI / 静态资源 / 苹果服务 /
+#                谷歌服务 / 微软服务 / Github / 哔哩哔哩 / 巴哈姆特 / Youtube /
+#                Netflix / TikTok / Telegram / Twitter / 广告拦截
 #   · 自建节点统一用 custom- 前缀，会被自动选择 / 手动选择排除（避免拨号回环）。
 # =====================================================================
 name: '通用分流（订阅无关）'
@@ -25,13 +26,13 @@ desc: |-
   · 通用：通用节点（select，可选自动选择 / 手动选择 / 各地区节点，承接非特殊域名与 MATCH 兜底）
   · 出口：手动选择（全节点手选）、自动选择（url-test 自动挑最快）
   · 地区：🇭🇰香港节点 / 🏝️台湾节点 / 🇯🇵日本节点 / 🇸🇬新加坡节点 / 🇺🇸美国节点 / 🇰🇷韩国节点 / 🇬🇧英国节点
-  · 特殊组：Google AI（Antigravity + Gemini，不含香港）、AI服务、中国大陆 AI、静态资源、
-    苹果服务、谷歌服务、微软服务、Github、哔哩哔哩、巴哈姆特、Youtube、Netflix、TikTok、
-    Telegram、Twitter、广告拦截
+  · 特殊组：Google AI（Antigravity + Gemini，不含香港）、学术服务（学术出版 / 文献库，
+    可整体切 DIRECT）、AI服务、中国大陆 AI、静态资源、苹果服务、谷歌服务、微软服务、Github、
+    哔哩哔哩、巴哈姆特、Youtube、Netflix、TikTok、Telegram、Twitter、广告拦截
   · 地域：GEOIP,LAN/CN → DIRECT，其余 → 通用节点
 author: 'Hermes'
-date: '2026-12-06'
-version: '3.0.0'
+date: '2026-12-08'
+version: '3.1.0'
 
 # =====================================================================
 # 远程规则集（Stash 兼容格式：text / yaml，不使用 .mrs 与 GEOSITE）
@@ -168,6 +169,23 @@ proxy-groups: #!replace
       - "🇸🇬新加坡节点"
       - "🏝️台湾节点"
       - "自动选择"
+
+  # ---------- 学术服务（学术出版 / 文献库 / 预印本；可整体切 DIRECT）----------
+  # 默认走「通用节点」与既往行为一致；中国境内学术站点（知网、万方等）不在本组，
+  # 仍由末尾 GEOIP,CN,DIRECT 直连。
+  - name: "学术服务"
+    type: select
+    proxies:
+      - "通用节点"
+      - "🇺🇸美国节点"
+      - "🇭🇰香港节点"
+      - "🏝️台湾节点"
+      - "🇸🇬新加坡节点"
+      - "🇯🇵日本节点"
+      - "🇰🇷韩国节点"
+      - "🇬🇧英国节点"
+      - "手动选择"
+      - "DIRECT"
 
   # ---------- 特殊策略组（参考 ClashDeployment）----------
   - name: "AI服务"
@@ -374,6 +392,79 @@ rules: #!replace
 
   # ===== 广告拦截 =====
   - "RULE-SET,AdditionalFilter,广告拦截"
+
+  # ===== 学术服务（出版 / 文献库 / 预印本 / 学术索引；策略页可整体切 DIRECT）=====
+  # 注意：必须排在「谷歌服务」之前，否则 scholar.google.com 会被 DOMAIN-SUFFIX,google.com 抢走。
+  # 中国境内学术站点（知网、万方、维普等）不在此列，仍由 GEOIP,CN,DIRECT 直连。
+  - "DOMAIN,scholar.google.com,学术服务"
+  - "DOMAIN-SUFFIX,ncbi.nlm.nih.gov,学术服务"
+  - "DOMAIN-SUFFIX,europepmc.org,学术服务"
+  - "DOMAIN-SUFFIX,clinicaltrials.gov,学术服务"
+  - "DOMAIN-SUFFIX,doi.org,学术服务"
+  - "DOMAIN-SUFFIX,dx.doi.org,学术服务"
+  - "DOMAIN-SUFFIX,crossref.org,学术服务"
+  - "DOMAIN-SUFFIX,openalex.org,学术服务"
+  - "DOMAIN-SUFFIX,semanticscholar.org,学术服务"
+  - "DOMAIN-SUFFIX,researchgate.net,学术服务"
+  - "DOMAIN-SUFFIX,webofscience.com,学术服务"
+  - "DOMAIN-SUFFIX,clarivate.com,学术服务"
+  - "DOMAIN-SUFFIX,scopus.com,学术服务"
+  - "DOMAIN-SUFFIX,elsevier.com,学术服务"
+  - "DOMAIN-SUFFIX,sciencedirect.com,学术服务"
+  - "DOMAIN-SUFFIX,cell.com,学术服务"
+  - "DOMAIN-SUFFIX,thelancet.com,学术服务"
+  - "DOMAIN-SUFFIX,nature.com,学术服务"
+  - "DOMAIN-SUFFIX,springer.com,学术服务"
+  - "DOMAIN-SUFFIX,springernature.com,学术服务"
+  - "DOMAIN-SUFFIX,biomedcentral.com,学术服务"
+  - "DOMAIN-SUFFIX,wiley.com,学术服务"
+  - "DOMAIN-SUFFIX,science.org,学术服务"
+  - "DOMAIN-SUFFIX,pnas.org,学术服务"
+  - "DOMAIN-SUFFIX,nejm.org,学术服务"
+  - "DOMAIN-SUFFIX,jamanetwork.com,学术服务"
+  - "DOMAIN-SUFFIX,bmj.com,学术服务"
+  - "DOMAIN-SUFFIX,jstor.org,学术服务"
+  - "DOMAIN-SUFFIX,tandfonline.com,学术服务"
+  - "DOMAIN-SUFFIX,sagepub.com,学术服务"
+  - "DOMAIN-SUFFIX,oup.com,学术服务"
+  - "DOMAIN-SUFFIX,cambridge.org,学术服务"
+  - "DOMAIN-SUFFIX,ieee.org,学术服务"
+  - "DOMAIN-SUFFIX,acm.org,学术服务"
+  - "DOMAIN-SUFFIX,acs.org,学术服务"
+  - "DOMAIN-SUFFIX,rsc.org,学术服务"
+  - "DOMAIN-SUFFIX,arxiv.org,学术服务"
+  - "DOMAIN-SUFFIX,biorxiv.org,学术服务"
+  - "DOMAIN-SUFFIX,medrxiv.org,学术服务"
+  - "DOMAIN-SUFFIX,chemrxiv.org,学术服务"
+  - "DOMAIN-SUFFIX,ssrn.com,学术服务"
+  - "DOMAIN-SUFFIX,elifesciences.org,学术服务"
+  - "DOMAIN-SUFFIX,frontiersin.org,学术服务"
+  - "DOMAIN-SUFFIX,mdpi.com,学术服务"
+  - "DOMAIN-SUFFIX,plos.org,学术服务"
+  - "DOMAIN-SUFFIX,ebi.ac.uk,学术服务"
+  - "DOMAIN-SUFFIX,rcsb.org,学术服务"
+  - "DOMAIN-SUFFIX,figshare.com,学术服务"
+  - "DOMAIN-SUFFIX,chem.libretexts.org,学术服务"
+  - "DOMAIN-SUFFIX,imagej.net,学术服务"
+  - "DOMAIN-SUFFIX,biorender.com,学术服务"
+  - "DOMAIN-SUFFIX,rosettacommons.org,学术服务"
+  - "DOMAIN-SUFFIX,ucsf.edu,学术服务"
+  - "DOMAIN-SUFFIX,ks.uiuc.edu,学术服务"
+  - "DOMAIN-SUFFIX,ethz.ch,学术服务"
+  - "DOMAIN-SUFFIX,jhu.edu,学术服务"
+  - "DOMAIN-SUFFIX,msu.edu,学术服务"
+  - "DOMAIN-SUFFIX,ncsu.edu,学术服务"
+  - "DOMAIN-SUFFIX,scripps.edu,学术服务"
+  - "DOMAIN-SUFFIX,uthct.edu,学术服务"
+  - "DOMAIN-SUFFIX,uu.nl,学术服务"
+  - "DOMAIN-SUFFIX,polizzilab.org,学术服务"
+  # 文献获取（域名常变，按关键字兜住）
+  - "DOMAIN-SUFFIX,libgen.is,学术服务"
+  - "DOMAIN-SUFFIX,library.lol,学术服务"
+  - "DOMAIN-SUFFIX,annas-archive.org,学术服务"
+  - "DOMAIN-KEYWORD,libgen,学术服务"
+  - "DOMAIN-KEYWORD,zlibrary,学术服务"
+  - "DOMAIN-KEYWORD,evolutionary-scale,学术服务"
 
   # ===== 中国大陆 AI =====
   - "DOMAIN-SUFFIX,baichuan-ai.com,中国大陆 AI"
@@ -715,37 +806,11 @@ rules: #!replace
   - "DOMAIN-SUFFIX,gstatic.com,谷歌服务"
   - "DOMAIN-SUFFIX,ggpht.com,谷歌服务"
 
-  # ===== 1. 🇺🇸美国节点（学术特定站点）=====
-  - "DOMAIN-SUFFIX,ucsf.edu,🇺🇸美国节点"
-  - "DOMAIN-SUFFIX,ks.uiuc.edu,🇺🇸美国节点"
-  - "DOMAIN-SUFFIX,pubs.rsc.org,🇺🇸美国节点"
-  - "DOMAIN-SUFFIX,rosettacommons.org,🇺🇸美国节点"
-
-  # ===== 2. 直连例外（放在代理规则之前）=====
+  # ===== 1. 直连例外（放在代理规则之前）=====
   - "DOMAIN-SUFFIX,jianguoyun.com,DIRECT"
   - "RULE-SET,SteamFix,DIRECT"
 
-  # ===== 3. 学术 / 文献 / 出版 =====
-  - "DOMAIN-SUFFIX,biorxiv.org,通用节点"
-  - "DOMAIN-SUFFIX,elifesciences.org,通用节点"
-  - "DOMAIN-SUFFIX,ebi.ac.uk,通用节点"
-  - "DOMAIN-SUFFIX,ethz.ch,通用节点"
-  - "DOMAIN-SUFFIX,jhu.edu,通用节点"
-  - "DOMAIN-SUFFIX,msu.edu,通用节点"
-  - "DOMAIN-SUFFIX,ncsu.edu,通用节点"
-  - "DOMAIN-SUFFIX,scripps.edu,通用节点"
-  - "DOMAIN-SUFFIX,uthct.edu,通用节点"
-  - "DOMAIN-SUFFIX,uu.nl,通用节点"
-  - "DOMAIN-SUFFIX,polizzilab.org,通用节点"
-  - "DOMAIN-SUFFIX,imagej.net,通用节点"
-  - "DOMAIN-SUFFIX,rcsb.org,通用节点"
-  - "DOMAIN-SUFFIX,figshare.com,通用节点"
-  - "DOMAIN-SUFFIX,chem.libretexts.org,通用节点"
-  - "DOMAIN-SUFFIX,sciencedirect.com,通用节点"
-  - "DOMAIN-SUFFIX,arxiv.org,通用节点"
-  - "DOMAIN-SUFFIX,biorender.com,通用节点"
-
-  # ===== 4. 开发 / 包管理 / 工具 =====
+  # ===== 2. 开发 / 包管理 / 工具 =====
   - "DOMAIN-SUFFIX,pypi.org,通用节点"
   - "DOMAIN-SUFFIX,pytorch.org,通用节点"
   - "DOMAIN-SUFFIX,plotly.com,通用节点"
@@ -759,15 +824,7 @@ rules: #!replace
   - "DOMAIN-SUFFIX,openbb.co,通用节点"
   - "DOMAIN-SUFFIX,tradingview.com,通用节点"
 
-  # ===== 5. 文献获取（域名常变，按关键字兜住）=====
-  - "DOMAIN-SUFFIX,libgen.is,通用节点"
-  - "DOMAIN-SUFFIX,library.lol,通用节点"
-  - "DOMAIN-SUFFIX,annas-archive.org,通用节点"
-  - "DOMAIN-KEYWORD,libgen,通用节点"
-  - "DOMAIN-KEYWORD,zlibrary,通用节点"
-  - "DOMAIN-KEYWORD,evolutionary-scale,通用节点"
-
-  # ===== 6. 游戏平台 =====
+  # ===== 3. 游戏平台 =====
   - "DOMAIN-SUFFIX,battle.net,通用节点"
   - "DOMAIN-SUFFIX,battlenet.com.cn,通用节点"
   - "DOMAIN-SUFFIX,blizzard.com,通用节点"
@@ -776,7 +833,7 @@ rules: #!replace
   - "DOMAIN-SUFFIX,steampowered.com,通用节点"
   - "DOMAIN-SUFFIX,steamstatic.com,通用节点"
 
-  # ===== 7. 外设 / 其他站点 =====
+  # ===== 4. 外设 / 其他站点 =====
   - "DOMAIN-SUFFIX,logitech.io,通用节点"
   - "DOMAIN-SUFFIX,logi.com,通用节点"
   - "DOMAIN-SUFFIX,logitechg.com,通用节点"
@@ -784,13 +841,13 @@ rules: #!replace
   - "DOMAIN-SUFFIX,openstreetmap.org,通用节点"
   - "DOMAIN-SUFFIX,eastmoney.com,通用节点"
 
-  # ===== 8. 机场自有域名 =====
+  # ===== 5. 机场自有域名 =====
   - "DOMAIN-SUFFIX,haita.io,通用节点"
   - "DOMAIN-SUFFIX,flyingbird.pro,通用节点"
   - "DOMAIN-SUFFIX,heiziv.flyb-aff01.com,通用节点"
   - "DOMAIN-SUFFIX,dg1.top,通用节点"
 
-  # ===== 9. 网易云音乐：直连 =====
+  # ===== 6. 网易云音乐：直连 =====
   - "DOMAIN-SUFFIX,music.163.com,DIRECT"
   - "DOMAIN-SUFFIX,music.126.net,DIRECT"
   - "DOMAIN-SUFFIX,126.net,DIRECT"
@@ -799,7 +856,7 @@ rules: #!replace
   - "DOMAIN-SUFFIX,163.com,DIRECT"
   - "DOMAIN-SUFFIX,netease.com,DIRECT"
 
-  # ===== 10. 地域确定性：GeoIP + MATCH 兜底 =====
+  # ===== 7. 地域确定性：GeoIP + MATCH 兜底 =====
   - "GEOIP,LAN,DIRECT,no-resolve"
   - "GEOIP,CN,DIRECT"
   - "MATCH,通用节点"
