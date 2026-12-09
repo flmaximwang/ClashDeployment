@@ -4,6 +4,7 @@
 #          + AutoHop.stoverride（2026-10-24 合并）
 #          + ClashDeployment/config/shared-rules.yaml（2026-12-06 同步特殊策略组与规则）
 #          + 2026-12-08 学术 / 出版 / 文献统一收敛到「学术服务」策略组（含 DIRECT 可切）
+#          + 2026-12-09 「苹果服务」补齐国区/全球 Apple CDN 域名并前置到「静态资源」之前
 #
 # 四条原则：
 #   1. 不引用任何机场自带的策略组名。换订阅、换机场都不用改这份文件。
@@ -31,8 +32,8 @@ desc: |-
     哔哩哔哩、巴哈姆特、Youtube、Netflix、TikTok、Telegram、Twitter、广告拦截
   · 地域：GEOIP,LAN/CN → DIRECT，其余 → 通用节点
 author: 'Hermes'
-date: '2026-12-08'
-version: '3.1.0'
+date: '2026-12-09'
+version: '3.1.1'
 
 # =====================================================================
 # 远程规则集（Stash 兼容格式：text / yaml，不使用 .mrs 与 GEOSITE）
@@ -661,6 +662,36 @@ rules: #!replace
   - "DOMAIN-SUFFIX,evolutionaryscale.ai,AI服务"
   - "DOMAIN-SUFFIX,dify.ai,AI服务"
 
+  # ===== 苹果服务 =====
+  # 注意：必须排在「静态资源」之前，避免 sequoia.cdn-apple.com / statici.icloud.com /
+  # events-delivery.apple.com / safebrowsing.apple 等 Apple CDN 域名被 StaticResources 抢走。
+  - "DOMAIN,apple.comscoreresearch.com,苹果服务"
+  - "DOMAIN-SUFFIX,apple.com.cn,苹果服务"
+  - "DOMAIN-SUFFIX,apple.cn,苹果服务"
+  - "DOMAIN-SUFFIX,icloud.com.cn,苹果服务"
+  - "DOMAIN-SUFFIX,icloud-content.com.cn,苹果服务"
+  - "DOMAIN-SUFFIX,cdn-apple.com.cn,苹果服务"
+  - "DOMAIN-SUFFIX,aaplimg.com,苹果服务"
+  - "DOMAIN-SUFFIX,akadns.net,苹果服务"
+  - "DOMAIN-SUFFIX,apple-cloudkit.com,苹果服务"
+  - "DOMAIN-SUFFIX,apple-dns.net,苹果服务"
+  - "DOMAIN-SUFFIX,apple-livephotoskit.com,苹果服务"
+  - "DOMAIN-SUFFIX,apple-mapkit.com,苹果服务"
+  - "DOMAIN-SUFFIX,apple-relay.fastly-edge.com,苹果服务"
+  - "DOMAIN-SUFFIX,apple-relay.cloudflare.com,苹果服务"
+  - "DOMAIN-SUFFIX,apple.co,苹果服务"
+  - "DOMAIN-SUFFIX,apple.com,苹果服务"
+  - "DOMAIN-SUFFIX,apple.news,苹果服务"
+  - "DOMAIN-SUFFIX,appstore.com,苹果服务"
+  - "DOMAIN-SUFFIX,cdn-apple.com,苹果服务"
+  - "DOMAIN-SUFFIX,crashlytics.com,苹果服务"
+  - "DOMAIN-SUFFIX,icloud-content.com,苹果服务"
+  - "DOMAIN-SUFFIX,icloud.com,苹果服务"
+  - "DOMAIN-SUFFIX,itunes.com,苹果服务"
+  - "DOMAIN-SUFFIX,me.com,苹果服务"
+  - "DOMAIN-SUFFIX,mzstatic.com,苹果服务"
+  - "DOMAIN-SUFFIX,apple,苹果服务"
+
   # ===== 静态资源 =====
   - "RULE-SET,StaticResources,静态资源"
   - "RULE-SET,CDNResources,静态资源"
@@ -752,26 +783,6 @@ rules: #!replace
   - "DOMAIN-SUFFIX,github.io,Github"
   - "DOMAIN-SUFFIX,github.dev,Github"
   - "DOMAIN-SUFFIX,ghcr.io,Github"
-
-  # ===== 苹果服务 =====
-  - "DOMAIN,apple.comscoreresearch.com,苹果服务"
-  - "DOMAIN-SUFFIX,apple.com.cn,苹果服务"
-  - "DOMAIN-SUFFIX,icloud.com.cn,苹果服务"
-  - "DOMAIN-SUFFIX,aaplimg.com,苹果服务"
-  - "DOMAIN-SUFFIX,akadns.net,苹果服务"
-  - "DOMAIN-SUFFIX,apple-cloudkit.com,苹果服务"
-  - "DOMAIN-SUFFIX,apple-mapkit.com,苹果服务"
-  - "DOMAIN-SUFFIX,apple.co,苹果服务"
-  - "DOMAIN-SUFFIX,apple.com,苹果服务"
-  - "DOMAIN-SUFFIX,apple.news,苹果服务"
-  - "DOMAIN-SUFFIX,appstore.com,苹果服务"
-  - "DOMAIN-SUFFIX,cdn-apple.com,苹果服务"
-  - "DOMAIN-SUFFIX,crashlytics.com,苹果服务"
-  - "DOMAIN-SUFFIX,icloud-content.com,苹果服务"
-  - "DOMAIN-SUFFIX,icloud.com,苹果服务"
-  - "DOMAIN-SUFFIX,itunes.com,苹果服务"
-  - "DOMAIN-SUFFIX,me.com,苹果服务"
-  - "DOMAIN-SUFFIX,mzstatic.com,苹果服务"
 
   # ===== 微软服务 =====
   - "DOMAIN-SUFFIX,microsoft.com,微软服务"
