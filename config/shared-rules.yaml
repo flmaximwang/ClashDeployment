@@ -118,6 +118,11 @@ rules:
 - DOMAIN-SUFFIX,aistudio.google.com,Antigravity
 - DOMAIN-KEYWORD,alkalimakersuite,Antigravity
 - DOMAIN,waa-pa.clients6.google.com,Antigravity
+# AIStudio2API 出口探测站，须与 Antigravity 同出口（与 stash 对齐）
+- DOMAIN-SUFFIX,ipwho.is,Antigravity
+- DOMAIN-SUFFIX,api.ip.sb,Antigravity
+- DOMAIN-SUFFIX,ipinfo.io,Antigravity
+- DOMAIN-SUFFIX,ipapi.co,Antigravity
 - GEOSITE,google-gemini,Antigravity
 - AND,((DST-PORT,443),(NETWORK,UDP)),REJECT
 - GEOIP,private,DIRECT,no-resolve

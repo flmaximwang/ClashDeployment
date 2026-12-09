@@ -6,6 +6,7 @@
 #          + 2026-12-08 学术 / 出版 / 文献统一收敛到「学术服务」策略组（含 DIRECT 可切）
 #          + 2026-12-09 「苹果服务」补齐国区/全球 Apple CDN 域名并前置到「静态资源」之前
 #          + 2026-12-09 Google AI Studio（aistudio / alkalimakersuite / waa-pa.clients6）并入 Google AI 组
+#          + 2026-12-09 出口探测站（ipwho.is / api.ip.sb / ipinfo.io / ipapi.co）并入 Google AI 组
 #
 # 四条原则：
 #   1. 不引用任何机场自带的策略组名。换订阅、换机场都不用改这份文件。
@@ -34,7 +35,7 @@ desc: |-
   · 地域：GEOIP,LAN/CN → DIRECT，其余 → 通用节点
 author: 'Hermes'
 date: '2026-12-09'
-version: '3.1.2'
+version: '3.1.3'
 
 # =====================================================================
 # 远程规则集（Stash 兼容格式：text / yaml，不使用 .mrs 与 GEOSITE）
@@ -396,6 +397,11 @@ rules: #!replace
   - "DOMAIN-SUFFIX,aistudio.google.com,Google AI"
   - "DOMAIN-KEYWORD,alkalimakersuite,Google AI"
   - "DOMAIN,waa-pa.clients6.google.com,Google AI"
+  # AIStudio2API 用这些站点探测并显示出口 IP / 地区，必须与 Google AI 同出口，否则面板显示的出口与真实请求出口不一致
+  - "DOMAIN-SUFFIX,ipwho.is,Google AI"
+  - "DOMAIN-SUFFIX,api.ip.sb,Google AI"
+  - "DOMAIN-SUFFIX,ipinfo.io,Google AI"
+  - "DOMAIN-SUFFIX,ipapi.co,Google AI"
 
   # ===== 广告拦截 =====
   - "RULE-SET,AdditionalFilter,广告拦截"
