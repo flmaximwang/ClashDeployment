@@ -5,6 +5,7 @@
 #          + ClashDeployment/config/shared-rules.yaml（2026-12-06 同步特殊策略组与规则）
 #          + 2026-12-08 学术 / 出版 / 文献统一收敛到「学术服务」策略组（含 DIRECT 可切）
 #          + 2026-12-09 「苹果服务」补齐国区/全球 Apple CDN 域名并前置到「静态资源」之前
+#          + 2026-12-09 Google AI Studio（aistudio / alkalimakersuite / waa-pa.clients6）并入 Google AI 组
 #
 # 四条原则：
 #   1. 不引用任何机场自带的策略组名。换订阅、换机场都不用改这份文件。
@@ -33,7 +34,7 @@ desc: |-
   · 地域：GEOIP,LAN/CN → DIRECT，其余 → 通用节点
 author: 'Hermes'
 date: '2026-12-09'
-version: '3.1.1'
+version: '3.1.2'
 
 # =====================================================================
 # 远程规则集（Stash 兼容格式：text / yaml，不使用 .mrs 与 GEOSITE）
@@ -391,6 +392,11 @@ rules: #!replace
   - "DOMAIN,storage.googleapis.com,Google AI"
   - "DOMAIN-SUFFIX,antigravity-cli-auto-updater-974169037036.us-central1.run.app,Google AI"
 
+  # ===== Google AI Studio（含 AIStudio2API；*.clients6.google.com 的 RPC 不被 -pa.googleapis.com 覆盖）=====
+  - "DOMAIN-SUFFIX,aistudio.google.com,Google AI"
+  - "DOMAIN-KEYWORD,alkalimakersuite,Google AI"
+  - "DOMAIN,waa-pa.clients6.google.com,Google AI"
+
   # ===== 广告拦截 =====
   - "RULE-SET,AdditionalFilter,广告拦截"
 
@@ -545,7 +551,6 @@ rules: #!replace
   - "DOMAIN,static.xx.fbcdn.net,AI服务"
   - "DOMAIN,ai.google.dev,AI服务"
   - "DOMAIN,ai.meta.com,AI服务"
-  - "DOMAIN,aistudio.google.com,AI服务"
   - "DOMAIN,api.msn.com,AI服务"
   - "DOMAIN,api.statsig.com,AI服务"
   - "DOMAIN,assets.msn.com,AI服务"

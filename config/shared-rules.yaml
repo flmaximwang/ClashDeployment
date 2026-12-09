@@ -80,6 +80,25 @@ rule-providers:
     url: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/ruleset/AdditionalFilter.list
     path: ./ruleset/AdditionalFilter.list
 rules:
+# Google AI（Antigravity + Gemini + AI Studio 同出口；与 stash General.stoverride 的 Google AI 组逐条对齐，组名 Google AI ⇄ Antigravity）
+- DOMAIN,robinfrontend-pa.googleapis.com,Antigravity
+- DOMAIN,webchannel-robinfrontend-pa.googleapis.com,Antigravity
+- DOMAIN-KEYWORD,robinfrontend,Antigravity
+- DOMAIN-SUFFIX,gemini.google.com,Antigravity
+- DOMAIN-SUFFIX,gemini.google,Antigravity
+- DOMAIN,assistantfrontend-pa.googleapis.com,Antigravity
+- DOMAIN,proactivebackend-pa.googleapis.com,Antigravity
+- DOMAIN,aisandbox-pa.googleapis.com,Antigravity
+- DOMAIN,geller-pa.googleapis.com,Antigravity
+- DOMAIN,notifications-pa.googleapis.com,Antigravity
+- DOMAIN,firebaseinstallations.googleapis.com,Antigravity
+- DOMAIN-SUFFIX,app-measurement.com,Antigravity
+- DOMAIN,signaler-pa.googleapis.com,Antigravity
+- DOMAIN,update.googleapis.com,Antigravity
+- DOMAIN-SUFFIX,pa.googleapis.com,Antigravity
+- DOMAIN-KEYWORD,-pa.googleapis.com,Antigravity
+- DOMAIN-SUFFIX,googleusercontent.com,Antigravity
+- DOMAIN-SUFFIX,gvt1.com,Antigravity
 - DOMAIN-SUFFIX,antigravity.google,Antigravity
 - DOMAIN-SUFFIX,antigravity.google.com,Antigravity
 - DOMAIN,accounts.google.com,Antigravity
@@ -95,8 +114,10 @@ rules:
 - DOMAIN,www.googleapis.com,Antigravity
 - DOMAIN,play.googleapis.com,Antigravity
 - DOMAIN,storage.googleapis.com,Antigravity
-- DOMAIN-SUFFIX,lh3.googleusercontent.com,Antigravity
 - DOMAIN-SUFFIX,antigravity-cli-auto-updater-974169037036.us-central1.run.app,Antigravity
+- DOMAIN-SUFFIX,aistudio.google.com,Antigravity
+- DOMAIN-KEYWORD,alkalimakersuite,Antigravity
+- DOMAIN,waa-pa.clients6.google.com,Antigravity
 - GEOSITE,google-gemini,Antigravity
 - AND,((DST-PORT,443),(NETWORK,UDP)),REJECT
 - GEOIP,private,DIRECT,no-resolve
@@ -245,8 +266,38 @@ rules:
 - DOMAIN,dashscope-intl.aliyuncs.com,AI服务
 - DOMAIN,dashscope-us.aliyuncs.com,AI服务
 - DOMAIN,platform.kimi.ai,AI服务
+- DOMAIN-SUFFIX,alphafoldserver.com,AI服务
+- DOMAIN-SUFFIX,evolutionaryscale.ai,AI服务
+- DOMAIN-SUFFIX,dify.ai,AI服务
 - RULE-SET,SogouInput,搜狗输入法
 - DOMAIN-SUFFIX,truthsocial.com,Truth Social
+# 苹果服务：必须早于 StaticResources，否则 Apple CDN 域名被静态资源组抢走（与 stash 同序）
+- DOMAIN,apple.comscoreresearch.com,苹果服务
+- DOMAIN-SUFFIX,apple.com.cn,苹果服务
+- DOMAIN-SUFFIX,apple.cn,苹果服务
+- DOMAIN-SUFFIX,icloud.com.cn,苹果服务
+- DOMAIN-SUFFIX,icloud-content.com.cn,苹果服务
+- DOMAIN-SUFFIX,cdn-apple.com.cn,苹果服务
+- DOMAIN-SUFFIX,aaplimg.com,苹果服务
+- DOMAIN-SUFFIX,akadns.net,苹果服务
+- DOMAIN-SUFFIX,apple-cloudkit.com,苹果服务
+- DOMAIN-SUFFIX,apple-dns.net,苹果服务
+- DOMAIN-SUFFIX,apple-livephotoskit.com,苹果服务
+- DOMAIN-SUFFIX,apple-mapkit.com,苹果服务
+- DOMAIN-SUFFIX,apple-relay.fastly-edge.com,苹果服务
+- DOMAIN-SUFFIX,apple-relay.cloudflare.com,苹果服务
+- DOMAIN-SUFFIX,apple.co,苹果服务
+- DOMAIN-SUFFIX,apple.com,苹果服务
+- DOMAIN-SUFFIX,apple.news,苹果服务
+- DOMAIN-SUFFIX,appstore.com,苹果服务
+- DOMAIN-SUFFIX,cdn-apple.com,苹果服务
+- DOMAIN-SUFFIX,crashlytics.com,苹果服务
+- DOMAIN-SUFFIX,icloud-content.com,苹果服务
+- DOMAIN-SUFFIX,icloud.com,苹果服务
+- DOMAIN-SUFFIX,itunes.com,苹果服务
+- DOMAIN-SUFFIX,me.com,苹果服务
+- DOMAIN-SUFFIX,mzstatic.com,苹果服务
+- DOMAIN-SUFFIX,apple,苹果服务
 - RULE-SET,StaticResources,静态资源
 - RULE-SET,CDNResources,静态资源
 - RULE-SET,AdditionalCDNResources,静态资源
@@ -319,7 +370,6 @@ rules:
 - DOMAIN,ads.google.com,选择代理
 - DOMAIN,ai.google.dev,AI服务
 - DOMAIN,ai.meta.com,AI服务
-- DOMAIN,aistudio.google.com,AI服务
 - DOMAIN,alt1-mtalk.google.com,谷歌服务
 - DOMAIN,alt2-mtalk.google.com,谷歌服务
 - DOMAIN,alt3-mtalk.google.com,谷歌服务
@@ -367,7 +417,6 @@ rules:
 - DOMAIN,emby.medi4.org,选择代理
 - DOMAIN,epicgames-download1.akamaized.net,DIRECT
 - DOMAIN,errlog.umeng.com,DIRECT
-- DOMAIN,gemini.google.com,AI服务
 - DOMAIN,hamifans.emome.net,选择代理
 - DOMAIN,hboasia1-i.akamaihd.net,选择代理
 - DOMAIN,hboasia2-i.akamaihd.net,选择代理
@@ -6549,11 +6598,12 @@ proxy-groups:
   type: select
   proxies:
   - 美国节点
-  - 香港节点
-  - 台湾节点
-  - 新加坡节点
   - 日本节点
-  - 手动选择
+  - 英国节点
+  - 韩国节点
+  - 新加坡节点
+  - 台湾节点
+  - 自动选择
 - name: 学术服务
   icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Bookpedia.png
   type: select

@@ -7,7 +7,7 @@
 与服务端方案类似，这套覆写解决「换机场不想重写规则」的问题，遵循四条约定：
 
 1. **订阅无关**：不引用任何机场自带策略组名，全部策略组通过 `include-all: true` + `filter` 按节点名地区关键字现场生成。
-2. **完全接管机场策略与规则**：`General.stoverride`（v3.1.0）使用 `proxy-groups: #!replace` 与 `rules: #!replace` 清除订阅自带的策略组与规则，并以 `MATCH,通用节点` 兜底；因此多覆写同时启用时，**`General.stoverride` 必须排在列表首位**，让后续覆写（如 `Tailscale-*`、`ClaudeCode`）在其基础上叠加节点与前插规则。
+2. **完全接管机场策略与规则**：`General.stoverride`（v3.1.2）使用 `proxy-groups: #!replace` 与 `rules: #!replace` 清除订阅自带的策略组与规则，并以 `MATCH,通用节点` 兜底；因此多覆写同时启用时，**`General.stoverride` 必须排在列表首位**，让后续覆写（如 `Tailscale-*`、`ClaudeCode`）在其基础上叠加节点与前插规则。
 3. **统一策略组命名与 Stash 兼容规则集**：
    - 通用出口：`通用节点`（select，可选 `自动选择` / `手动选择` / 各地区组）、`自动选择`（url-test）、`手动选择`；
    - 地区组：`🇭🇰香港节点`、`🏝️台湾节点`、`🇯🇵日本节点`、`🇸🇬新加坡节点`、`🇺🇸美国节点`、`🇰🇷韩国节点`、`🇬🇧英国节点`；
@@ -89,6 +89,7 @@
 
 - **同出口一致性**：OAuth（`accounts.google.com` / `oauth2.googleapis.com`）与 Gemini App 地区判定入口（`robinfrontend-pa.googleapis.com`）必须从同一地区节点出去，避免账号与判定地区分裂。
 - **App 后端兜底**：通过 `DOMAIN-KEYWORD,-pa.googleapis.com` 覆盖 `signaler-pa`、`assistantfrontend-pa`、`geller-pa` 等 `*-pa` 系列后端，并显式收纳 `update.googleapis.com`、`googleusercontent.com`、`gvt1.com`。
+- **AI Studio / AIStudio2API**：`aistudio.google.com`、`*alkalimakersuite*`（`alkalimakersuite-pa.clients6.google.com` 等）与 `waa-pa.clients6.google.com` 显式收进 `Google AI`。这些 RPC 走的是 `*.clients6.google.com` 而非 `*-pa.googleapis.com`，漏配会落到 `谷歌服务` → `通用节点`，一旦出口是香港就会报 `403 Region not supported`。
 - **iOS 缓存注意**：更换 `Google AI` 地区或更新覆写版本后，需从后台**强制退出 Gemini App 再重开**，否则 App 会继续展示上次缓存的地区受限提示。
 - **节点 IP 送中**：若日志确认 `robinfrontend-pa.googleapis.com` 已命中 `Google AI` 且出口为美国节点，但仍提示地区不支持，属于该共享节点 IP 被 Google 自有 GeoIP 判为中国大陆；切到另一台美国节点或英国节点即可。
 
@@ -100,6 +101,10 @@
 - **覆盖面**：出版社与期刊站（Elsevier、Springer Nature、Wiley、Cell、Lancet、Nature、Science、PNAS、NEJM、JAMA、BMJ、IEEE、ACM、ACS、RSC、OUP、CUP、SAGE、T&F、JSTOR）、索引与 DOI（Crossref、OpenAlex、Semantic Scholar、Web of Science、Scopus、PubMed/NCBI、Europe PMC）、预印本（arXiv、bioRxiv、medRxiv、ChemRxiv、SSRN、ResearchGate）以及科研工具（RCSB PDB、Figshare、ImageJ、BioRender、RosettaCommons、部分高校域名），另含 `libgen` / `zlibrary` / `annas-archive` 系列文献获取域名与关键字。
 - **中国大陆站点不在此列**：知网、万方、维普等由末尾 `GEOIP,CN,DIRECT` 直连，避免把国内库也推到境外节点绕一圈。
 - **规则位置**：`学术服务` 必须在 `谷歌服务` 之前，否则 `scholar.google.com` 会被 `DOMAIN-SUFFIX,google.com` 抢先命中。
+
+## 与 Mihomo 规则保持一致
+
+`config/shared-rules.yaml`（Mihomo）与 `General.stoverride`（Stash）是两份**手工对齐**的规则，改任何一边都要同步另一边。组名对应：`Google AI` ⇄ `Antigravity`、`通用节点` ⇄ `选择代理`；地区组 Mihomo 无 emoji 前缀。Mihomo 独有的是 `GEOSITE` / 大体量 gfwlist dump，Stash 独有的是显式兜底域名。可用本目录「本地校验」的脚本检查引用闭包。
 
 ## 本地校验
 
