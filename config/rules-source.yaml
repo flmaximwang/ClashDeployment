@@ -1,0 +1,1504 @@
+# 统一规则唯一真相源（Single Source of Truth）
+# 通过 scripts/build-rules.py 编译生成三端覆写：
+#   - config/shared-rules.yaml           (Mihomo / MetaCubeXD)
+#   - clash-verge-rev/global-override.js (Clash Verge Rev)
+#   - stash/overrides/General.stoverride (Stash)
+
+meta:
+  name: 通用分流（订阅无关）
+  author: Hermes
+  date: '2026-12-15'
+  version: 3.2.0
+  desc: "订阅无关全接管分流（proxy-groups + rules #!replace），参考 ClashDeployment 规则体系：\n· 通用：通用节点（select，可选自动选择 / 手动选择 / 各地区节点，承接非特殊域名与 MATCH 兜底）\n· 出口：手动选择（全节点手选）、自动选择（url-test 自动挑最快）\n· 地区：\U0001F1ED\U0001F1F0香港节点 / \U0001F3DD️台湾节点 / \U0001F1EF\U0001F1F5日本节点 / \U0001F1F8\U0001F1EC新加坡节点 / \U0001F1FA\U0001F1F8美国节点 / \U0001F1F0\U0001F1F7韩国节点 / \U0001F1EC\U0001F1E7英国节点\n· 特殊组：Google AI（Antigravity + Gemini，不含香港）、学术服务（学术出版 / 文献库，\n  可整体切 DIRECT）、AI服务、中国大陆 AI、静态资源、苹果服务、谷歌服务、微软服务、Github、\n  哔哩哔哩、巴哈姆特、Youtube、Netflix、TikTok、Telegram、Twitter、广告拦截\n· 地域：GEOIP,LAN/CN → DIRECT，其余 → 通用节点"
+target_mappings:
+  stash:
+    groups:
+      选择代理: 通用节点
+      香港节点: 🇭🇰香港节点
+      台湾节点: 🏝️台湾节点
+      新加坡节点: 🇸🇬新加坡节点
+      日本节点: 🇯🇵日本节点
+      美国节点: 🇺🇸美国节点
+      韩国节点: 🇰🇷韩国节点
+      英国节点: 🇬🇧英国节点
+    group_order:
+      - 通用节点
+      - 手动选择
+      - 自动选择
+      - 🇭🇰香港节点
+      - 🏝️台湾节点
+      - 🇯🇵日本节点
+      - 🇸🇬新加坡节点
+      - 🇺🇸美国节点
+      - 🇰🇷韩国节点
+      - 🇬🇧英国节点
+      - Google AI
+      - 学术服务
+      - AI服务
+      - 中国大陆 AI
+      - 静态资源
+      - 苹果服务
+      - 谷歌服务
+      - 微软服务
+      - Github
+      - 哔哩哔哩
+      - 巴哈姆特
+      - Youtube
+      - Netflix
+      - TikTok
+      - Telegram
+      - Twitter
+      - 广告拦截
+rule-providers:
+- name: SogouInput
+  targets:
+  - mihomo
+  type: http
+  behavior: classical
+  format: text
+  interval: 86400
+  url: https://ruleset.skk.moe/Clash/non_ip/sogouinput.txt
+  path: ./ruleset/SogouInput.txt
+- name: StaticResources
+  type: http
+  behavior: domain
+  format: text
+  interval: 86400
+  url: https://ruleset.skk.moe/Clash/domainset/cdn.txt
+  path: ./ruleset/StaticResources.txt
+- name: CDNResources
+  type: http
+  behavior: classical
+  format: text
+  interval: 86400
+  url: https://ruleset.skk.moe/Clash/non_ip/cdn.txt
+  path: ./ruleset/CDNResources.txt
+- name: TikTok
+  type: http
+  behavior: classical
+  format: text
+  interval: 86400
+  url: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/ruleset/TikTok.list
+  path: ./ruleset/TikTok.list
+- name: SteamFix
+  type: http
+  behavior: classical
+  format: text
+  interval: 86400
+  url: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/ruleset/SteamFix.list
+  path: ./ruleset/SteamFix.list
+- name: AdditionalCDNResources
+  type: http
+  behavior: classical
+  format: text
+  interval: 86400
+  url: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/ruleset/AdditionalCDNResources.list
+  path: ./ruleset/AdditionalCDNResources.list
+- name: Weibo
+  targets:
+  - mihomo
+  type: http
+  behavior: classical
+  format: text
+  interval: 86400
+  url: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/ruleset/Weibo.list
+  path: ./ruleset/Weibo.list
+- name: GFWList
+  targets:
+  - mihomo
+  type: http
+  behavior: domain
+  format: yaml
+  interval: 86400
+  url: https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/gfw.txt
+  path: ./ruleset/GFWList.yaml
+- name: ADBlock
+  targets:
+  - mihomo
+  type: http
+  behavior: domain
+  format: mrs
+  interval: 86400
+  url: https://cdn.jsdelivr.net/gh/TG-Twilight/AWAvenue-Ads-Rule@main/Filters/AWAvenue-Ads-Rule-Clash.mrs
+  path: ./ruleset/ADBlock.mrs
+- name: AdditionalFilter
+  type: http
+  behavior: classical
+  format: text
+  interval: 86400
+  url: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/ruleset/AdditionalFilter.list
+  path: ./ruleset/AdditionalFilter.list
+proxy-groups:
+- name: 选择代理
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Proxy.png
+  type: select
+  proxies:
+  - 自动选择
+  - 故障转移
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+  stash:
+    name: 通用节点
+    proxies:
+    - 自动选择
+    - 手动选择
+    - 香港节点
+    - 台湾节点
+    - 日本节点
+    - 新加坡节点
+    - 美国节点
+    - 韩国节点
+    - 英国节点
+- name: 手动选择
+  icon: https://cdn.jsdelivr.net/gh/shindgewongxj/WHATSINStash@master/icon/select.png
+  include-all: true
+  type: select
+  stash:
+    filter: ^(?:[^c]|c[^u]|cu[^s]|cus[^t]|cust[^o]|custo[^m]).*[^A-Z-]
+- name: 静态资源
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Cloudflare.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: AI服务
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/ChatGPT.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 韩国节点
+  - 英国节点
+  - 手动选择
+  - DIRECT
+  stash:
+    proxies:
+    - 美国节点
+    - 选择代理
+    - 日本节点
+    - 新加坡节点
+    - 台湾节点
+    - 韩国节点
+    - 英国节点
+    - 手动选择
+    - DIRECT
+- name: Google AI
+  icon: https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.102.0/icons/antigravity-color.svg
+  type: select
+  proxies:
+  - 美国节点
+  - 日本节点
+  - 英国节点
+  - 韩国节点
+  - 新加坡节点
+  - 台湾节点
+  - 自动选择
+- name: 学术服务
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Bookpedia.png
+  type: select
+  proxies:
+  - 选择代理
+  - 美国节点
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 韩国节点
+  - 英国节点
+  - 手动选择
+  - DIRECT
+- name: 中国大陆 AI
+  icon: https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.102.0/icons/deepseek-color.svg
+  type: select
+  proxies:
+  - DIRECT
+  - 手动选择
+  stash:
+    proxies:
+    - DIRECT
+    - 选择代理
+    - 手动选择
+- name: 加密货币
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Cryptocurrency_1.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: 金融服务
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/icons/Nasdaq.png
+  type: select
+  proxies:
+  - DIRECT
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 选择代理
+  - 手动选择
+- name: 苹果服务
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Apple_2.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+  stash:
+    proxies:
+    - 选择代理
+    - DIRECT
+    - 香港节点
+    - 台湾节点
+    - 新加坡节点
+    - 日本节点
+    - 美国节点
+    - 手动选择
+- name: 谷歌服务
+  icon: https://cdn.jsdelivr.net/gh/Orz-3/mini@master/Color/Google.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: 微软服务
+  icon: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/icons/Microsoft_Copilot.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+  stash:
+    proxies:
+    - 选择代理
+    - DIRECT
+    - 香港节点
+    - 台湾节点
+    - 新加坡节点
+    - 日本节点
+    - 美国节点
+    - 手动选择
+- name: Xbox
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Xbox.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: Github
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/GitHub.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: 哔哩哔哩
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/bilibili.png
+  type: select
+  proxies:
+  - DIRECT
+  - 台湾节点
+  - 香港节点
+- name: 巴哈姆特
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Bahamut.png
+  type: select
+  proxies:
+  - 台湾节点
+  - 选择代理
+  - 手动选择
+  - DIRECT
+- name: Youtube
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/YouTube.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: Twitch
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Twitch.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: Netflix
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Netflix.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: TikTok
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/TikTok.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: Spotify
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Spotify.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: Telegram
+  icon: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/icons/Telegram.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+  stash:
+    proxies:
+    - 选择代理
+    - 香港节点
+    - 台湾节点
+    - 新加坡节点
+    - 日本节点
+    - 美国节点
+    - 手动选择
+- name: Twitter
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Twitter.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: 新浪微博
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Weibo.png
+  type: select
+  proxies:
+  - DIRECT
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 选择代理
+  - 手动选择
+- name: Truth Social
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/icons/Truth_Social.png
+  type: select
+  proxies:
+  - 美国节点
+  - 选择代理
+  - 手动选择
+- name: PikPak网盘
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/icons/PikPak.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: 搜狗输入法
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/icons/Sougou.png
+  type: select
+  proxies:
+  - DIRECT
+  - REJECT
+- name: 广告拦截
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/AdBlack.png
+  type: select
+  proxies:
+  - REJECT
+  - REJECT-DROP
+  - DIRECT
+- name: Final
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Final.png
+  type: select
+  proxies:
+  - 选择代理
+  - DIRECT
+- name: 自动选择
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Auto.png
+  type: url-test
+  url: https://cp.cloudflare.com
+  proxies:
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 韩国节点
+  - 英国节点
+  interval: 60
+  tolerance: 20
+  stash:
+    include-all: true
+    filter: ^(?:[^c]|c[^u]|cu[^s]|cus[^t]|cust[^o]|custo[^m]).*[^A-Z-]
+    interval: 300
+    tolerance: 50
+    lazy: false
+    url: null
+    proxies: null
+- name: 故障转移
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Available_1.png
+  type: fallback
+  url: https://cp.cloudflare.com
+  proxies:
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 韩国节点
+  - 英国节点
+  interval: 60
+  tolerance: 20
+- name: 香港节点
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Hong_Kong.png
+  include-all: true
+  type: url-test
+  filter: 🇭🇰|香港|Hong Kong|\|HK\|
+  url: https://cp.cloudflare.com
+  interval: 60
+  tolerance: 20
+  stash:
+    name: 🇭🇰香港节点
+    filter: (?i)(香港|🇭🇰|\bHK\b|Hong\s?Kong)
+    interval: 300
+    tolerance: 50
+    url: null
+- name: 台湾节点
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Taiwan.png
+  include-all: true
+  type: url-test
+  filter: 🇹🇼|台湾|台灣|\|TW\|
+  url: https://cp.cloudflare.com
+  interval: 60
+  tolerance: 20
+  stash:
+    name: 🏝️台湾节点
+    filter: (?i)(台湾|臺灣|台北|🇹🇼|\bTW\b|Taiwan)
+    interval: 300
+    tolerance: 50
+    url: null
+- name: 新加坡节点
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Singapore.png
+  include-all: true
+  type: url-test
+  filter: 🇸🇬|新加坡|狮城|\|SG\|
+  url: https://cp.cloudflare.com
+  interval: 60
+  tolerance: 20
+  stash:
+    name: 🇸🇬新加坡节点
+    filter: (?i)(新加坡|狮城|獅城|🇸🇬|\bSG\b|Singapore)
+    interval: 300
+    tolerance: 50
+    url: null
+- name: 日本节点
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Japan.png
+  include-all: true
+  type: url-test
+  filter: 🇯🇵|日本|东京|東京|\|JP\|
+  url: https://cp.cloudflare.com
+  interval: 60
+  tolerance: 20
+  stash:
+    name: 🇯🇵日本节点
+    filter: (?i)(日本|东京|東京|大阪|🇯🇵|\bJP\b|Japan)
+    interval: 300
+    tolerance: 50
+    url: null
+- name: 美国节点
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/United_States.png
+  include-all: true
+  type: url-test
+  filter: 🇺🇸|🇺🇲|美国|美國|\|US\|
+  url: https://cp.cloudflare.com
+  interval: 60
+  tolerance: 20
+  stash:
+    name: 🇺🇸美国节点
+    filter: (?i)(美国|美國|洛杉矶|洛杉磯|圣何塞|聖何塞|西雅图|🇺🇸|\bUS\b|\bUSA\b|United\s?States|America)
+    interval: 300
+    tolerance: 50
+    url: null
+- name: 韩国节点
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Korea.png
+  include-all: true
+  type: url-test
+  filter: 🇰🇷|韩国|韓國|首尔|首爾|\|KR\|
+  url: https://cp.cloudflare.com
+  interval: 60
+  tolerance: 20
+  stash:
+    name: 🇰🇷韩国节点
+    filter: (?i)(韩国|韓國|首尔|首爾|🇰🇷|\bKR\b|Korea)
+    interval: 300
+    tolerance: 50
+    url: null
+- name: 英国节点
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/United_Kingdom.png
+  include-all: true
+  type: url-test
+  filter: 🇬🇧|英国|英國|伦敦|倫敦|\|UK\||\|GB\|
+  url: https://cp.cloudflare.com
+  interval: 60
+  tolerance: 20
+  stash:
+    name: 🇬🇧英国节点
+    filter: (?i)(英国|英國|伦敦|倫敦|🇬🇧|\bUK\b|\bGB\b|United\s?Kingdom|Britain)
+    interval: 300
+    tolerance: 50
+    url: null
+- name: GLOBAL
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Global.png
+  include-all: true
+  type: select
+  proxies:
+  - 选择代理
+  - 手动选择
+  - 静态资源
+  - AI服务
+  - Google AI
+  - 学术服务
+  - 中国大陆 AI
+  - 加密货币
+  - 金融服务
+  - 苹果服务
+  - 谷歌服务
+  - 微软服务
+  - Xbox
+  - Github
+  - 哔哩哔哩
+  - 巴哈姆特
+  - Youtube
+  - Twitch
+  - Netflix
+  - TikTok
+  - Spotify
+  - Telegram
+  - Twitter
+  - 新浪微博
+  - Truth Social
+  - PikPak网盘
+  - 搜狗输入法
+  - 广告拦截
+  - Final
+  - 自动选择
+  - 故障转移
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 韩国节点
+  - 英国节点
+rules:
+- section: Google AI（Antigravity + Gemini + AI Studio 同出口）
+  items:
+  - DOMAIN,robinfrontend-pa.googleapis.com,Google AI
+  - DOMAIN,webchannel-robinfrontend-pa.googleapis.com,Google AI
+  - DOMAIN-KEYWORD,robinfrontend,Google AI
+  - DOMAIN-SUFFIX,gemini.google.com,Google AI
+  - DOMAIN-SUFFIX,gemini.google,Google AI
+  - DOMAIN,assistantfrontend-pa.googleapis.com,Google AI
+  - DOMAIN,proactivebackend-pa.googleapis.com,Google AI
+  - DOMAIN,aisandbox-pa.googleapis.com,Google AI
+  - DOMAIN,geller-pa.googleapis.com,Google AI
+  - DOMAIN,notifications-pa.googleapis.com,Google AI
+  - DOMAIN,firebaseinstallations.googleapis.com,Google AI
+  - DOMAIN-SUFFIX,app-measurement.com,Google AI
+  - DOMAIN,signaler-pa.googleapis.com,Google AI
+  - DOMAIN,update.googleapis.com,Google AI
+  - DOMAIN-SUFFIX,pa.googleapis.com,Google AI
+  - DOMAIN-KEYWORD,-pa.googleapis.com,Google AI
+  - DOMAIN-SUFFIX,googleusercontent.com,Google AI
+  - DOMAIN-SUFFIX,gvt1.com,Google AI
+  - DOMAIN-SUFFIX,antigravity.google,Google AI
+  - DOMAIN-SUFFIX,antigravity.google.com,Google AI
+  - DOMAIN,accounts.google.com,Google AI
+  - DOMAIN,oauth2.googleapis.com,Google AI
+  - DOMAIN,cloudcode-pa.googleapis.com,Google AI
+  - DOMAIN,daily-cloudcode-pa.googleapis.com,Google AI
+  - DOMAIN,aicode.googleapis.com,Google AI
+  - DOMAIN,businessaicode.googleapis.com,Google AI
+  - DOMAIN,generativelanguage.googleapis.com,Google AI
+  - DOMAIN,cloudaicompanion.googleapis.com,Google AI
+  - DOMAIN,aiplatform.googleapis.com,Google AI
+  - DOMAIN,sandbox.googleapis.com,Google AI
+  - DOMAIN,www.googleapis.com,Google AI
+  - DOMAIN,play.googleapis.com,Google AI
+  - DOMAIN,storage.googleapis.com,Google AI
+  - DOMAIN-SUFFIX,antigravity-cli-auto-updater-974169037036.us-central1.run.app,Google AI
+  - DOMAIN-SUFFIX,aistudio.google.com,Google AI
+  - DOMAIN-KEYWORD,alkalimakersuite,Google AI
+  - DOMAIN,waa-pa.clients6.google.com,Google AI
+  - DOMAIN-SUFFIX,ipwho.is,Google AI
+  - DOMAIN-SUFFIX,api.ip.sb,Google AI
+  - DOMAIN-SUFFIX,ipinfo.io,Google AI
+  - DOMAIN-SUFFIX,ipapi.co,Google AI
+  - rule: GEOSITE,google-gemini,Google AI
+    targets:
+    - mihomo
+- section: QUIC 阻断、内网直连与 Discord（Mihomo）
+  targets:
+  - mihomo
+  items:
+  - AND,((DST-PORT,443),(NETWORK,UDP)),REJECT
+  - GEOIP,private,DIRECT,no-resolve
+  - DOMAIN-SUFFIX,discord.com,选择代理
+  - DOMAIN-SUFFIX,discord.gg,选择代理
+  - DOMAIN-SUFFIX,discordapp.com,选择代理
+  - DOMAIN-SUFFIX,discordapp.net,选择代理
+  - DOMAIN-SUFFIX,discord.co,选择代理
+  - DOMAIN-SUFFIX,discord.media,选择代理
+- section: 广告拦截
+  items:
+  - rule: RULE-SET,ADBlock,广告拦截
+    targets:
+    - mihomo
+  - RULE-SET,AdditionalFilter,广告拦截
+- section: 学术服务（出版 / 文献库 / 预印本 / 学术索引；须早于谷歌服务）
+  items:
+  - DOMAIN,scholar.google.com,学术服务
+  - DOMAIN-SUFFIX,ncbi.nlm.nih.gov,学术服务
+  - DOMAIN-SUFFIX,europepmc.org,学术服务
+  - DOMAIN-SUFFIX,clinicaltrials.gov,学术服务
+  - DOMAIN-SUFFIX,doi.org,学术服务
+  - DOMAIN-SUFFIX,dx.doi.org,学术服务
+  - DOMAIN-SUFFIX,crossref.org,学术服务
+  - DOMAIN-SUFFIX,openalex.org,学术服务
+  - DOMAIN-SUFFIX,semanticscholar.org,学术服务
+  - DOMAIN-SUFFIX,researchgate.net,学术服务
+  - DOMAIN-SUFFIX,webofscience.com,学术服务
+  - DOMAIN-SUFFIX,clarivate.com,学术服务
+  - DOMAIN-SUFFIX,scopus.com,学术服务
+  - DOMAIN-SUFFIX,elsevier.com,学术服务
+  - DOMAIN-SUFFIX,sciencedirect.com,学术服务
+  - DOMAIN-SUFFIX,cell.com,学术服务
+  - DOMAIN-SUFFIX,thelancet.com,学术服务
+  - DOMAIN-SUFFIX,nature.com,学术服务
+  - DOMAIN-SUFFIX,springer.com,学术服务
+  - DOMAIN-SUFFIX,springernature.com,学术服务
+  - DOMAIN-SUFFIX,biomedcentral.com,学术服务
+  - DOMAIN-SUFFIX,wiley.com,学术服务
+  - DOMAIN-SUFFIX,science.org,学术服务
+  - DOMAIN-SUFFIX,pnas.org,学术服务
+  - DOMAIN-SUFFIX,nejm.org,学术服务
+  - DOMAIN-SUFFIX,jamanetwork.com,学术服务
+  - DOMAIN-SUFFIX,bmj.com,学术服务
+  - DOMAIN-SUFFIX,jstor.org,学术服务
+  - DOMAIN-SUFFIX,tandfonline.com,学术服务
+  - DOMAIN-SUFFIX,sagepub.com,学术服务
+  - DOMAIN-SUFFIX,oup.com,学术服务
+  - DOMAIN-SUFFIX,cambridge.org,学术服务
+  - DOMAIN-SUFFIX,ieee.org,学术服务
+  - DOMAIN-SUFFIX,acm.org,学术服务
+  - DOMAIN-SUFFIX,acs.org,学术服务
+  - DOMAIN-SUFFIX,rsc.org,学术服务
+  - DOMAIN-SUFFIX,arxiv.org,学术服务
+  - DOMAIN-SUFFIX,biorxiv.org,学术服务
+  - DOMAIN-SUFFIX,medrxiv.org,学术服务
+  - DOMAIN-SUFFIX,chemrxiv.org,学术服务
+  - DOMAIN-SUFFIX,ssrn.com,学术服务
+  - DOMAIN-SUFFIX,elifesciences.org,学术服务
+  - DOMAIN-SUFFIX,frontiersin.org,学术服务
+  - DOMAIN-SUFFIX,mdpi.com,学术服务
+  - DOMAIN-SUFFIX,plos.org,学术服务
+  - DOMAIN-SUFFIX,ebi.ac.uk,学术服务
+  - DOMAIN-SUFFIX,rcsb.org,学术服务
+  - DOMAIN-SUFFIX,figshare.com,学术服务
+  - DOMAIN-SUFFIX,chem.libretexts.org,学术服务
+  - DOMAIN-SUFFIX,imagej.net,学术服务
+  - DOMAIN-SUFFIX,biorender.com,学术服务
+  - DOMAIN-SUFFIX,rosettacommons.org,学术服务
+  - DOMAIN-SUFFIX,ucsf.edu,学术服务
+  - DOMAIN-SUFFIX,ks.uiuc.edu,学术服务
+  - DOMAIN-SUFFIX,ethz.ch,学术服务
+  - DOMAIN-SUFFIX,jhu.edu,学术服务
+  - DOMAIN-SUFFIX,msu.edu,学术服务
+  - DOMAIN-SUFFIX,ncsu.edu,学术服务
+  - DOMAIN-SUFFIX,scripps.edu,学术服务
+  - DOMAIN-SUFFIX,uthct.edu,学术服务
+  - DOMAIN-SUFFIX,uu.nl,学术服务
+  - DOMAIN-SUFFIX,polizzilab.org,学术服务
+  - DOMAIN-SUFFIX,libgen.is,学术服务
+  - DOMAIN-SUFFIX,library.lol,学术服务
+  - DOMAIN-SUFFIX,annas-archive.org,学术服务
+  - DOMAIN-KEYWORD,libgen,学术服务
+  - DOMAIN-KEYWORD,zlibrary,学术服务
+  - DOMAIN-KEYWORD,evolutionary-scale,学术服务
+- section: 中国大陆 AI
+  items:
+  - DOMAIN-SUFFIX,baichuan-ai.com,中国大陆 AI
+  - DOMAIN-SUFFIX,bigmodel.cn,中国大陆 AI
+  - DOMAIN-SUFFIX,chatglm.cn,中国大陆 AI
+  - DOMAIN-SUFFIX,cn-beijing.maas.aliyuncs.com,中国大陆 AI
+  - DOMAIN-SUFFIX,codegeex.cn,中国大陆 AI
+  - DOMAIN-SUFFIX,coze.cn,中国大陆 AI
+  - DOMAIN-SUFFIX,deepseek.ai,中国大陆 AI
+  - DOMAIN-SUFFIX,deepseek.com,中国大陆 AI
+  - DOMAIN-SUFFIX,deepseekapi.com,中国大陆 AI
+  - DOMAIN-SUFFIX,doubao.com,中国大陆 AI
+  - DOMAIN-SUFFIX,hailuoai.com,中国大陆 AI
+  - DOMAIN-SUFFIX,lingyiwanwu.com,中国大陆 AI
+  - DOMAIN-SUFFIX,longcat.chat,中国大陆 AI
+  - DOMAIN-SUFFIX,minimax.cn,中国大陆 AI
+  - DOMAIN-SUFFIX,minimaxi.com,中国大陆 AI
+  - DOMAIN-SUFFIX,modelbest.cn,中国大陆 AI
+  - DOMAIN-SUFFIX,modelscope.cn,中国大陆 AI
+  - DOMAIN-SUFFIX,moonshot.cn,中国大陆 AI
+  - DOMAIN-SUFFIX,qianwen.com,中国大陆 AI
+  - DOMAIN-SUFFIX,qianwenaiapi.com,中国大陆 AI
+  - DOMAIN-SUFFIX,sensenova.ai,中国大陆 AI
+  - DOMAIN-SUFFIX,sensenova.cn,中国大陆 AI
+  - DOMAIN-SUFFIX,siliconflow.cn,中国大陆 AI
+  - DOMAIN-SUFFIX,stepfun.com,中国大陆 AI
+  - DOMAIN-SUFFIX,tiangong.cn,中国大陆 AI
+  - DOMAIN-SUFFIX,volces.com,中国大陆 AI
+  - DOMAIN-SUFFIX,xf-yun.com,中国大陆 AI
+  - DOMAIN-SUFFIX,xfyun.cn,中国大陆 AI
+  - DOMAIN-SUFFIX,zhipuai.cn,中国大陆 AI
+  - DOMAIN,api.kimi.com,中国大陆 AI
+  - DOMAIN,api.minimax.chat,中国大陆 AI
+  - DOMAIN,dashscope.aliyuncs.com,中国大陆 AI
+  - DOMAIN,ernie.baidu.com,中国大陆 AI
+  - DOMAIN,hunyuan.tencentcloudapi.com,中国大陆 AI
+  - DOMAIN,jimeng.jianying.com,中国大陆 AI
+  - DOMAIN,klingai.com,中国大陆 AI
+  - DOMAIN,klingai.kuaishou.com,中国大陆 AI
+  - DOMAIN,mimo.mi.com,中国大陆 AI
+  - DOMAIN,mimo.xiaomi.com,中国大陆 AI
+  - DOMAIN,platform.kimi.com,中国大陆 AI
+  - DOMAIN,qianfan.baidubce.com,中国大陆 AI
+  - DOMAIN,tongyi.aliyun.com,中国大陆 AI
+  - DOMAIN,www.klingai.com,中国大陆 AI
+  - DOMAIN,yiyan.baidu.com,中国大陆 AI
+- section: AI服务
+  items:
+  - DOMAIN-SUFFIX,ap-northeast-1.maas.aliyuncs.com,AI服务
+  - DOMAIN-SUFFIX,ap-southeast-1.maas.aliyuncs.com,AI服务
+  - DOMAIN-SUFFIX,cn-hongkong.maas.aliyuncs.com,AI服务
+  - DOMAIN-SUFFIX,eu-central-1.maas.aliyuncs.com,AI服务
+  - DOMAIN-SUFFIX,hailuoai.video,AI服务
+  - DOMAIN-SUFFIX,kling.ai,AI服务
+  - DOMAIN-SUFFIX,us-east-1.maas.aliyuncs.com,AI服务
+  - DOMAIN-SUFFIX,minimax.io,AI服务
+  - DOMAIN-SUFFIX,modelscope.ai,AI服务
+  - DOMAIN-SUFFIX,moonshot.ai,AI服务
+  - DOMAIN-SUFFIX,qwen.ai,AI服务
+  - DOMAIN-SUFFIX,siliconflow.com,AI服务
+  - DOMAIN-SUFFIX,skywork.ai,AI服务
+  - DOMAIN-SUFFIX,stepfun.ai,AI服务
+  - DOMAIN-SUFFIX,z.ai,AI服务
+  - DOMAIN,api.kimi.ai,AI服务
+  - DOMAIN,cn-hongkong.dashscope.aliyuncs.com,AI服务
+  - DOMAIN,dashscope-intl.aliyuncs.com,AI服务
+  - DOMAIN,dashscope-us.aliyuncs.com,AI服务
+  - DOMAIN,platform.kimi.ai,AI服务
+  - DOMAIN-SUFFIX,alphafoldserver.com,AI服务
+  - DOMAIN-SUFFIX,evolutionaryscale.ai,AI服务
+  - DOMAIN-SUFFIX,dify.ai,AI服务
+  - rule: DOMAIN,chat.openai.com.cdn.cloudflare.net,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,openaicomproductionae4b.blob.core.windows.net,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,self.events.data.microsoft.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,gateway.bingviz.microsoft.net,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,gateway.bingviz.microsoftapp.net,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,o33249.ingest.sentry.io,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,odc.officeapps.live.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,openaicom-api-bdcpf8c6d2e9atf6.z01.azurefd.net,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,static.xx.fbcdn.net,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,ai.google.dev,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,ai.meta.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,api.msn.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,api.statsig.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,assets.msn.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,cdn.usefathom.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,copilot.microsoft.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,developer.meta.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,edgeservices.bing.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,in.appcenter.ms,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,location.microsoft.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,notebooklm-pa.googleapis.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,notebooklm.googleapis.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,openai-api.arkoselabs.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,production-openaicom-storage.azureedge.net,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,r.bing.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,services.bingapis.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,static.cloudflareinsights.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,sydney.bing.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,www.bing.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN,browser-intake-datadoghq.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,openai.com.cdn.cloudflare.net,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,razie.aws.intellij.net,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,ai.google.dev,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,api.microsoftapp.net,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,auth.meta.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,bing-shopping.microsoft-falcon.io,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,challenges.cloudflare.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,chatgpt.livekit.cloud,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,client-api.arkoselabs.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,edgeservices.bing.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,events.statsigapi.net,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,graph.meta.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,host.livekit.cloud,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,meta-agents-apps.workers.dev,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,notebooklm.google.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,openaiapi-site.azureedge.net,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,openaicom.imgix.net,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,production-openaicom-storage.azureedge.net,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,servd-anthropic-website.b-cdn.net,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,sydney.bing.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,turn.livekit.cloud,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,ai.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,algolia.net,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,anthropic.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,anysphere.co,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,auth0.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,bingapis.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,character.ai,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,characterai.io,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,chat.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,chatgpt.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,claude.ai,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,claudeusercontent.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,codeium.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,copy.ai,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,cursor.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,cursor.sh,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,deepmind.google,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,dreamstudio.ai,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,ecto1usercontent.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,elevenlabs.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,elevenlabs.io,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,etbrains.ai,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,featuregates.org,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,gamma.app,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,generativeai.google,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,grok.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,groq.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,groqcloud.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,hf.co,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,huggingface.co,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,huggingfacehub.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,identrust.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,intercom.io,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,intercomcdn.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,jasper.ai,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,launchdarkly.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,meta.ai,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,meta.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,metaaiusercontent.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,midjourney.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,mistral.ai,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,muse.ai,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,notebooklm.google,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,oaistatic.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,oaiusercontent.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,observeit.net,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,openai.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,perplexity.ai,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,perplexity.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,phind.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,poe.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,poecdn.net,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,pplx.ai,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,razie.ai,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,replit.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,replit.dev,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,runwayml.cloud,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,runwayml.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,segment.io,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,sentry.io,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,sora.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,stability.ai,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,statsig.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,stripe.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,suno.ai,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,suno.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,tome.app,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,udio.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,windsurf.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,x.ai,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,xai.com,AI服务
+    targets:
+    - stash
+  - rule: DOMAIN-SUFFIX,you.com,AI服务
+    targets:
+    - stash
+- section: 搜狗输入法与 Truth Social（Mihomo）
+  targets:
+  - mihomo
+  items:
+  - RULE-SET,SogouInput,搜狗输入法
+  - DOMAIN-SUFFIX,truthsocial.com,Truth Social
+- section: 苹果服务（须早于 StaticResources）
+  items:
+  - DOMAIN,apple.comscoreresearch.com,苹果服务
+  - DOMAIN-SUFFIX,apple.com.cn,苹果服务
+  - DOMAIN-SUFFIX,apple.cn,苹果服务
+  - DOMAIN-SUFFIX,icloud.com.cn,苹果服务
+  - DOMAIN-SUFFIX,icloud-content.com.cn,苹果服务
+  - DOMAIN-SUFFIX,cdn-apple.com.cn,苹果服务
+  - DOMAIN-SUFFIX,aaplimg.com,苹果服务
+  - DOMAIN-SUFFIX,akadns.net,苹果服务
+  - DOMAIN-SUFFIX,apple-cloudkit.com,苹果服务
+  - DOMAIN-SUFFIX,apple-dns.net,苹果服务
+  - DOMAIN-SUFFIX,apple-livephotoskit.com,苹果服务
+  - DOMAIN-SUFFIX,apple-mapkit.com,苹果服务
+  - DOMAIN-SUFFIX,apple-relay.fastly-edge.com,苹果服务
+  - DOMAIN-SUFFIX,apple-relay.cloudflare.com,苹果服务
+  - DOMAIN-SUFFIX,apple.co,苹果服务
+  - DOMAIN-SUFFIX,apple.com,苹果服务
+  - DOMAIN-SUFFIX,apple.news,苹果服务
+  - DOMAIN-SUFFIX,appstore.com,苹果服务
+  - DOMAIN-SUFFIX,cdn-apple.com,苹果服务
+  - DOMAIN-SUFFIX,crashlytics.com,苹果服务
+  - DOMAIN-SUFFIX,icloud-content.com,苹果服务
+  - DOMAIN-SUFFIX,icloud.com,苹果服务
+  - DOMAIN-SUFFIX,itunes.com,苹果服务
+  - DOMAIN-SUFFIX,me.com,苹果服务
+  - DOMAIN-SUFFIX,mzstatic.com,苹果服务
+  - DOMAIN-SUFFIX,apple,苹果服务
+- section: 静态资源
+  items:
+  - RULE-SET,StaticResources,静态资源
+  - RULE-SET,CDNResources,静态资源
+  - RULE-SET,AdditionalCDNResources,静态资源
+- section: 媒体、社区与规则集（Mihomo GEOSITE / RULE-SET）
+  targets:
+  - mihomo
+  items:
+  - GEOSITE,category-cryptocurrency,加密货币
+  - GEOSITE,category-finance,金融服务
+  - GEOSITE,category-ai-!cn,AI服务
+  - GEOSITE,bilibili,哔哩哔哩
+  - GEOSITE,youtube,Youtube
+  - GEOSITE,telegram,Telegram
+  - GEOIP,telegram,Telegram,no-resolve
+  - GEOSITE,xbox,Xbox
+  - GEOSITE,github,Github
+  - GEOSITE,netflix,Netflix
+  - GEOSITE,twitch,Twitch
+  - GEOIP,netflix,Netflix,no-resolve
+  - GEOSITE,spotify,Spotify
+  - GEOSITE,bahamut,巴哈姆特
+  - GEOSITE,pikpak,PikPak网盘
+  - GEOSITE,twitter,Twitter
+  - RULE-SET,Weibo,新浪微博
+  - RULE-SET,TikTok,TikTok
+  - RULE-SET,SteamFix,DIRECT
+  - GEOSITE,google-play@cn,DIRECT
+  - GEOSITE,microsoft@cn,DIRECT
+  - GEOSITE,apple,苹果服务
+  - GEOSITE,microsoft,微软服务
+  - GEOSITE,google,谷歌服务
+  - RULE-SET,GFWList,选择代理
+- section: 媒体、服务与显式补充规则（Stash）
+  targets:
+  - stash
+  items:
+  - DOMAIN,apiintl.biliapi.net,哔哩哔哩
+  - DOMAIN,upos-hz-mirrorakam.akamaized.net,哔哩哔哩
+  - DOMAIN-SUFFIX,acg.tv,哔哩哔哩
+  - DOMAIN-SUFFIX,acgvideo.com,哔哩哔哩
+  - DOMAIN-SUFFIX,b23.tv,哔哩哔哩
+  - DOMAIN-SUFFIX,bigfun.cn,哔哩哔哩
+  - DOMAIN-SUFFIX,bigfunapp.cn,哔哩哔哩
+  - DOMAIN-SUFFIX,biliapi.com,哔哩哔哩
+  - DOMAIN-SUFFIX,biliapi.net,哔哩哔哩
+  - DOMAIN-SUFFIX,bilibili.com,哔哩哔哩
+  - DOMAIN-SUFFIX,bilibili.tv,哔哩哔哩
+  - DOMAIN-SUFFIX,biligame.com,哔哩哔哩
+  - DOMAIN-SUFFIX,biligame.net,哔哩哔哩
+  - DOMAIN-SUFFIX,bilivideo.cn,哔哩哔哩
+  - DOMAIN-SUFFIX,bilivideo.com,哔哩哔哩
+  - DOMAIN-SUFFIX,hdslb.com,哔哩哔哩
+  - DOMAIN-SUFFIX,im9.com,哔哩哔哩
+  - DOMAIN-SUFFIX,smtcdns.net,哔哩哔哩
+  - DOMAIN,gamer-cds.cdn.hinet.net,巴哈姆特
+  - DOMAIN,gamer2-cds.cdn.hinet.net,巴哈姆特
+  - DOMAIN,bahamut.akamaized.net,巴哈姆特
+  - DOMAIN-SUFFIX,bahamut.com.tw,巴哈姆特
+  - DOMAIN-SUFFIX,gamer.com.tw,巴哈姆特
+  - DOMAIN,yt3.ggpht.com,Youtube
+  - DOMAIN-SUFFIX,youtube.com,Youtube
+  - DOMAIN-SUFFIX,youtube-nocookie.com,Youtube
+  - DOMAIN-SUFFIX,youtubei.googleapis.com,Youtube
+  - DOMAIN-SUFFIX,googlevideo.com,Youtube
+  - DOMAIN-SUFFIX,gvt2.com,Youtube
+  - DOMAIN-SUFFIX,youtu.be,Youtube
+  - DOMAIN-SUFFIX,yt.be,Youtube
+  - DOMAIN-SUFFIX,ytimg.com,Youtube
+  - DOMAIN,netflix.com.edgesuite.net,Netflix
+  - DOMAIN-SUFFIX,fast.com,Netflix
+  - DOMAIN-SUFFIX,netflix.com,Netflix
+  - DOMAIN-SUFFIX,netflix.net,Netflix
+  - DOMAIN-SUFFIX,nflxext.com,Netflix
+  - DOMAIN-SUFFIX,nflximg.com,Netflix
+  - DOMAIN-SUFFIX,nflximg.net,Netflix
+  - DOMAIN-SUFFIX,nflxso.net,Netflix
+  - DOMAIN-SUFFIX,nflxvideo.net,Netflix
+  - RULE-SET,TikTok,TikTok
+  - DOMAIN-SUFFIX,t.me,Telegram
+  - DOMAIN-SUFFIX,tdesktop.com,Telegram
+  - DOMAIN-SUFFIX,telegra.ph,Telegram
+  - DOMAIN-SUFFIX,telegram.me,Telegram
+  - DOMAIN-SUFFIX,telegram.org,Telegram
+  - DOMAIN-SUFFIX,telesco.pe,Telegram
+  - IP-CIDR,91.108.4.0/22,Telegram,no-resolve
+  - IP-CIDR,91.108.8.0/22,Telegram,no-resolve
+  - IP-CIDR,91.108.12.0/22,Telegram,no-resolve
+  - IP-CIDR,91.108.16.0/22,Telegram,no-resolve
+  - IP-CIDR,91.108.20.0/22,Telegram,no-resolve
+  - IP-CIDR,91.108.56.0/22,Telegram,no-resolve
+  - IP-CIDR,149.154.160.0/20,Telegram,no-resolve
+  - DOMAIN-SUFFIX,twitter.com,Twitter
+  - DOMAIN-SUFFIX,x.com,Twitter
+  - DOMAIN-SUFFIX,periscope.tv,Twitter
+  - DOMAIN-SUFFIX,pscp.tv,Twitter
+  - DOMAIN-SUFFIX,t.co,Twitter
+  - DOMAIN-SUFFIX,twimg.co,Twitter
+  - DOMAIN-SUFFIX,twimg.com,Twitter
+  - DOMAIN-SUFFIX,twimg.org,Twitter
+  - DOMAIN-SUFFIX,twitpic.com,Twitter
+  - DOMAIN-SUFFIX,vine.co,Twitter
+  - DOMAIN-SUFFIX,github.com,Github
+  - DOMAIN-SUFFIX,githubusercontent.com,Github
+  - DOMAIN-SUFFIX,githubassets.com,Github
+  - DOMAIN-SUFFIX,github.io,Github
+  - DOMAIN-SUFFIX,github.dev,Github
+  - DOMAIN-SUFFIX,ghcr.io,Github
+  - DOMAIN-SUFFIX,microsoft.com,微软服务
+  - DOMAIN-SUFFIX,live.com,微软服务
+  - DOMAIN-SUFFIX,outlook.com,微软服务
+  - DOMAIN-SUFFIX,office.com,微软服务
+  - DOMAIN-SUFFIX,office365.com,微软服务
+  - DOMAIN-SUFFIX,msn.com,微软服务
+  - DOMAIN-SUFFIX,bing.com,微软服务
+  - DOMAIN-SUFFIX,onedrive.com,微软服务
+  - DOMAIN-SUFFIX,oneclient.sfx.ms,微软服务
+  - DOMAIN-SUFFIX,photos.live.com,微软服务
+  - DOMAIN-SUFFIX,spoprod-a.akamaihd.net,微软服务
+  - DOMAIN-SUFFIX,storage.live.com,微软服务
+  - DOMAIN-SUFFIX,storage.msn.com,微软服务
+  - DOMAIN-SUFFIX,livefilestore.com,微软服务
+  - DOMAIN-SUFFIX,sharepoint.com,微软服务
+  - DOMAIN-SUFFIX,sharepointonline.com,微软服务
+  - DOMAIN,alt1-mtalk.google.com,谷歌服务
+  - DOMAIN,alt2-mtalk.google.com,谷歌服务
+  - DOMAIN,alt3-mtalk.google.com,谷歌服务
+  - DOMAIN,alt4-mtalk.google.com,谷歌服务
+  - DOMAIN,alt5-mtalk.google.com,谷歌服务
+  - DOMAIN,alt6-mtalk.google.com,谷歌服务
+  - DOMAIN,alt7-mtalk.google.com,谷歌服务
+  - DOMAIN,alt8-mtalk.google.com,谷歌服务
+  - DOMAIN,mtalk.google.com,谷歌服务
+  - DOMAIN-SUFFIX,google.com,谷歌服务
+  - DOMAIN-SUFFIX,googleapis.com,谷歌服务
+  - DOMAIN-SUFFIX,gstatic.com,谷歌服务
+  - DOMAIN-SUFFIX,ggpht.com,谷歌服务
+  - DOMAIN-SUFFIX,jianguoyun.com,DIRECT
+  - RULE-SET,SteamFix,DIRECT
+  - DOMAIN-SUFFIX,pypi.org,选择代理
+  - DOMAIN-SUFFIX,pytorch.org,选择代理
+  - DOMAIN-SUFFIX,plotly.com,选择代理
+  - DOMAIN-SUFFIX,docker.io,选择代理
+  - DOMAIN,deb.debian.org,选择代理
+  - DOMAIN-SUFFIX,brew.sh,选择代理
+  - DOMAIN-SUFFIX,formulae.brew.sh,选择代理
+  - DOMAIN-SUFFIX,jsdata.org,选择代理
+  - DOMAIN-SUFFIX,typesafe.ai,选择代理
+  - DOMAIN-SUFFIX,obsidian.md,选择代理
+  - DOMAIN-SUFFIX,openbb.co,选择代理
+  - DOMAIN-SUFFIX,tradingview.com,选择代理
+  - DOMAIN-SUFFIX,battle.net,选择代理
+  - DOMAIN-SUFFIX,battlenet.com.cn,选择代理
+  - DOMAIN-SUFFIX,blizzard.com,选择代理
+  - DOMAIN-SUFFIX,blizzard.cn,选择代理
+  - DOMAIN-SUFFIX,blzstatic.cn,选择代理
+  - DOMAIN-SUFFIX,steampowered.com,选择代理
+  - DOMAIN-SUFFIX,steamstatic.com,选择代理
+  - DOMAIN-SUFFIX,logitech.io,选择代理
+  - DOMAIN-SUFFIX,logi.com,选择代理
+  - DOMAIN-SUFFIX,logitechg.com,选择代理
+  - DOMAIN-SUFFIX,reddit.com,选择代理
+  - DOMAIN-SUFFIX,openstreetmap.org,选择代理
+  - DOMAIN-SUFFIX,eastmoney.com,选择代理
+  - DOMAIN-SUFFIX,haita.io,选择代理
+  - DOMAIN-SUFFIX,flyingbird.pro,选择代理
+  - DOMAIN-SUFFIX,heiziv.flyb-aff01.com,选择代理
+  - DOMAIN-SUFFIX,dg1.top,选择代理
+  - DOMAIN-SUFFIX,music.163.com,DIRECT
+  - DOMAIN-SUFFIX,music.126.net,DIRECT
+  - DOMAIN-SUFFIX,126.net,DIRECT
+  - DOMAIN-SUFFIX,127.net,DIRECT
+  - DOMAIN-SUFFIX,163yun.com,DIRECT
+  - DOMAIN-SUFFIX,163.com,DIRECT
+  - DOMAIN-SUFFIX,netease.com,DIRECT
+- section: Mihomo 补充域名表
+  targets:
+  - mihomo
+  include_extra_file: mihomo-extra-rules.yaml
+- section: 地域兜底与 MATCH
+  items:
+  - rule: GEOIP,cn,DIRECT
+    targets:
+    - mihomo
+  - rule: MATCH,Final
+    targets:
+    - mihomo
+  - rule: GEOIP,LAN,DIRECT,no-resolve
+    targets:
+    - stash
+  - rule: GEOIP,CN,DIRECT
+    targets:
+    - stash
+  - rule: MATCH,选择代理
+    targets:
+    - stash

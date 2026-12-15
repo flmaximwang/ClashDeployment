@@ -1,9 +1,10 @@
 # ClashDeployment：可维护的多端代理部署方案
 
-本仓库包含**两套相互独立**的「机场只提供节点、规则与策略组自管」代理部署流程，按运行平台选用：
+本仓库包含面向不同运行平台的「机场只提供节点、规则与策略组自管」代理部署方案，按运行平台选用：
 
 - **Ubuntu Server（Mihomo + MetaCubeXD）**：下文主文档，适合在 Linux 服务器上通过容器 + `systemd` 定时器自动同步 `config/shared-rules.yaml`。
-- **macOS / iOS 客户端（Stash）**：见 [stash/README.md](stash/README.md)，通过 iCloud Drive 同步 `.stoverride` 覆写，全接管机场策略与规则，并可选集成 Stash 内置 Tailscale 节点。
+- **桌面端（Clash Verge Rev）**：见 [clash-verge-rev/README.md](clash-verge-rev/README.md)，由 `config/rules-source.yaml` 编译生成全局扩展脚本 `clash-verge-rev/global-override.js`。
+- **macOS / iOS 客户端（Stash）**：见 [stash/README.md](stash/README.md)，通过 iCloud Drive 同步由 `config/rules-source.yaml` 编译得到的 `.stoverride` 覆写，全接管机场策略与规则，并可选集成 Stash 内置 Tailscale 节点。
 
 ---
 
@@ -130,7 +131,7 @@ install 做的事，按顺序：
 5. `mihomo -t` 校验候选配置。容器还没起时用宿主机二进制的 `-d data` 就地校验（所以 geo 数据必须一起拷）。
 6. 起容器，等 control API 返回 200（新实例的 profile 列表就是空数组，不能拿真值判断）。
 7. 写入 Merge 与基础配置，激活基础配置，等 provider 拉到节点。
-8. 跑完整验收（见下），把当前 40 条策略组选择存进 `state.json`，写 `deployment.json`。
+8. 跑完整验收（见下），把当前 39 条策略组选择存进 `state.json`，写 `deployment.json`。
 9. 装 `metacubexd-rules-sync.timer`，每小时同步一次。
 
 ## 同步：只收敛，不打补丁
@@ -212,12 +213,17 @@ sudo -E python3 scripts/metaxdctl.py install ... --skip-units
 ```
 config/merge-base.yaml      运行时骨架
 config/providers.example.yaml  多机场平等订阅清单示例（复制为 config/providers.yaml 使用）
-config/shared-rules.yaml    覆写快照（兜底）
+config/rules-source.yaml    统一规则唯一真相源（编译生成 Mihomo / Clash Verge Rev / Stash）
+config/mihomo-extra-rules.yaml  Mihomo 补充域名表
+config/shared-rules.yaml    编译产物：Mihomo 覆写快照
 scripts/metaxd.py           公共库
 scripts/metaxdctl.py        CLI
+scripts/build-rules.py      统一规则编译器（生成 shared-rules.yaml / global-override.js / General.stoverride）
+scripts/build-clash-verge-rev.py  兼容入口（委托 build-rules.py）
 systemd/                    单元模板（{{ROOT}} 占位）
 docs/architecture.md        为什么这样分层
 docs/operations.md          日常操作与故障处理
 docs/legacy/                历史迁移期的一次性工具（路径按当时环境，需改）
-stash/                      独立的 Stash（macOS / iOS）覆写部署流程，见 stash/README.md
+clash-verge-rev/            编译产物：Clash Verge Rev 全局覆写脚本，见 clash-verge-rev/README.md
+stash/                      Stash（macOS / iOS）覆写部署流程，见 stash/README.md
 ```
