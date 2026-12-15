@@ -104,7 +104,7 @@
 
 ## 与 Mihomo 规则保持一致
 
-`config/shared-rules.yaml`（Mihomo）与 `General.stoverride`（Stash）是两份**手工对齐**的规则，改任何一边都要同步另一边。组名对应：`Google AI` ⇄ `Antigravity`、`通用节点` ⇄ `选择代理`；地区组 Mihomo 无 emoji 前缀。Mihomo 独有的是 `GEOSITE` / 大体量 gfwlist dump，Stash 独有的是显式兜底域名。可用本目录「本地校验」的脚本检查引用闭包。
+`General.stoverride`（Stash）、`config/shared-rules.yaml`（Mihomo / MetaCubeXD）与 `clash-verge-rev/global-override.js`（Clash Verge Rev）均由统一规则源文件 [`config/rules-source.yaml`](../config/rules-source.yaml) 通过 [`scripts/build-rules.py`](../scripts/build-rules.py) 编译生成。`Google AI` 已在三端统一同名；仅保留必要的端侧差异映射（如 `通用节点` ⇄ `选择代理`、地区组 emoji 前缀、Stash 跳过 `GEOSITE` 与 `.mrs`）。修改规则时请编辑 `config/rules-source.yaml` 后执行 `python3 scripts/build-rules.py`。
 
 ## 本地校验
 
