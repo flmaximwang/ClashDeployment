@@ -22,7 +22,7 @@
 
 ```
 一台机器
-├── 容器 metacubexd-prod            ghcr.io/metacubex/metacubexd-server（digest 固定）
+├── 容器 metacubexd-prod            ghcr.io/metacubex/metacubexd-server（默认 :latest，可用 METAXD_IMAGE 覆盖）
 │   ├── 基础配置（可建多个订阅池）     proxy-providers（1~N 家机场）或远程订阅，面板随时切换
 │   └── Merge「自管规则与地区策略」     rules / rule-providers / proxy-groups     ← GitHub
 └── /opt/metacubexd-prod
@@ -31,7 +31,7 @@
     ├── config/merge-base.yaml      运行时设置（DNS、sniffer、TUN、CORS…）
     ├── config/shared-rules.yaml    覆写快照（GitHub 拉不到时的兜底）
     ├── scripts/metaxd.py           公共库：控制面、内核面、校验
-    ├── scripts/metaxdctl.py        install / sync / status / rollback
+    ├── scripts/metaxdctl.py        install / sync / status / rollback / update
     ├── scripts/node-dns-fix.py     入口域名 hosts 兜底（机场 GeoDNS 假 IP 自愈）
     └── data/                       容器挂载点：二进制、geo 数据、profiles、active.yaml
 ```
@@ -147,6 +147,26 @@ install 做的事，按顺序：
 
 `rollback` 是手动版的第 4 步：把 Merge 退回上次同步前的快照，重新激活并验收。
 
+## 更新镜像
+
+镜像默认使用浮动的 `ghcr.io/metacubex/metacubexd-server:latest`，不再按 digest 钉死；需要可复现时用环境变量 `METAXD_IMAGE` 指定标签或 digest。升级用：
+
+```bash
+sudo python3 scripts/metaxdctl.py update
+```
+
+`update` 的行为：
+
+1. 拉取 `METAXD_IMAGE`（或默认 `latest`）；拉取失败直接报错，旧容器不动。
+2. 容器不存在时提示先运行 `install`，不删除任何东西。
+3. 比对拉取到的镜像 ID 与容器当前镜像 ID；相同则报告已是最新并返回 0，不重建、不重启。
+4. 不同则先快照旧容器的环境变量、挂载（含读写属性）、全部端口映射（含额外绑定、TCP/UDP）、重启策略、网络模式、extra hosts 与 labels，再移除旧容器。
+5. 用新镜像重建同名容器，保留上述配置与 `/data` 挂载；环境变量通过 0600 临时 `--env-file` 传入（不出现在命令行），用完即删。
+6. 等待容器 `healthy`、控制面 `/profiles` 就绪、面板根地址返回 HTTP 200、内核 `/version` 可访问且至少有一个可用出站 provider/node。
+7. 任一步失败则删除失败的新容器，用旧镜像 ID 和同一份快照重建旧容器并等待控制面恢复，然后以非零退出；错误信息会说明回滚是否成功。
+
+成功或无需更新时输出 JSON 摘要，包含是否更新、镜像 ID/摘要、容器健康状态与内核版本。
+
 ## 验收标准
 
 `verify()` 不只看接口返回码，它检查的是行为：
@@ -181,6 +201,7 @@ ExecStart=/usr/bin/python3 {{ROOT}}/scripts/metaxdctl.py sync
 | DNS、sniffer、TUN、CORS 等运行时设置 | 本机 `config/merge-base.yaml` | 跑一次 `install --force`，或改 Merge 后重新激活 |
 | 换机场 | `install --force --airport-url ...` | 重装基础配置，Merge 与选择保留 |
 | 立刻刷新节点 | 面板 provider 页，或 `PUT /providers/proxies/active` | 内核重拉订阅，`interval` 只决定自动周期 |
+| 更新 MetaCubeXD 镜像 | 不用改仓库：运行 `metaxdctl.py update` | 拉取配置镜像（默认 `latest`），无变化跳过，失败回滚 |
 | 节点入口域名被解析到死 IP | 不用手改：`node-dns-fix` 定时器自动探测并写 hosts | 每 10 分钟自检，或 `systemctl start node-dns-fix` |
 | 单台机器的节点选择 | 面板 | 立即生效，同步不会覆盖 |
 
@@ -202,7 +223,7 @@ sudo -E python3 scripts/metaxdctl.py install ... --skip-units
 
 ## 已知边界
 
-- 镜像用 digest 固定，换版本要自己改 `IMAGE`，不跟着 `latest` 漂。
+- 镜像默认跟随 `ghcr.io/metacubex/metacubexd-server:latest`，需要复现或锁定版本时用 `METAXD_IMAGE` 指定标签或 digest；升级靠显式运行 `update`，拉取后比对镜像 ID，健康与内核检查失败会回滚到旧镜像。
 - `mihomo -t` 只校验语法与引用闭包，不校验节点是否可用；节点可用性靠出口探测。
 - 私有仓库必须带 token；纯匿名只能读公开仓库。
 - 同步只覆盖三个键。任何写在这三个键之外的、靠 Merge 层生效的设置，都不在同步范围内。

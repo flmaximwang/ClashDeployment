@@ -126,7 +126,7 @@ GitHub 的 raw 内容是「最新版本」，不是「某个版本」。如果�
 
 ## 不做的事
 
-- **不跟 `latest` 镜像。** digest 写死在脚本里，升级是显式动作。
+- **不隐式跟随 `latest` 升级。** 镜像默认是浮动的 `ghcr.io/metacubex/metacubexd-server:latest`，但只有显式运行 `metaxdctl.py update` 才会拉取、比对并重建；重建会保留原容器的挂载/端口/环境并做健康与内核验收，失败回滚到旧镜像 ID。需要复现时用 `METAXD_IMAGE` 钉标签或 digest。
 - **不在面板里点「同步」。** 同步只有 systemd 定时器和手动 `sync` 两个入口。
 - **不解析机场的规则。** 订阅里的 `rules`、`proxy-groups` 全部弃用，只取 `proxies`（通过 `proxy-providers` 自动注入）。
 - **不做多机编排。** 每台机器一份 `merge-base.yaml`、一个 `deployment.json`。共享的是仓库里的文件，不是部署状态。

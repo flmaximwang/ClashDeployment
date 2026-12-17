@@ -1,12 +1,13 @@
 # 日常操作与故障处理
 
-## 三个入口
+## 四个入口
 
 | 入口 | 用途 |
 | --- | --- |
 | `metaxdctl.py install` | 首次装机、换机场、改运行时骨架 |
 | `metaxdctl.py sync` | 收敛 GitHub 覆写（定时器自动跑） |
 | `metaxdctl.py status --verify` | 只读体检 |
+| `metaxdctl.py update` | 拉取配置镜像并安全更新容器（无变化跳过，失败回滚） |
 
 `status` 不带 `--verify` 只查容器与漂移，很快；带 `--verify` 会做 DNS 与出口探测，需要几十秒。
 
@@ -57,6 +58,16 @@ sudo python3 /opt/metacubexd-prod/scripts/metaxdctl.py install --force \
 ```
 
 `--force` 会重建容器，但 **Merge 与节点选择在重建前会重新写入并恢复**。如果只想换 DNS 而不想动别的，更轻的做法是直接改 Merge 后重新激活（面板里点一下），但那就不在脚本管理范围内了 —— 下次 `sync` 只会覆盖三个键，DNS 是你自己改的，不会被覆盖，也不会被记录。
+
+## 更新镜像
+
+镜像默认是浮动的 `ghcr.io/metacubex/metacubexd-server:latest`，不再按 digest 钉死；需要复现时用 `METAXD_IMAGE` 指定标签或 digest。手动升级：
+
+```bash
+sudo python3 /opt/metacubexd-prod/scripts/metaxdctl.py update
+```
+
+它会拉取配置的镜像并与运行中容器的镜像 ID 比较：相同则跳过重建直接返回；不同则先快照原容器的环境变量、挂载（含 RW/RO）、全部端口映射、重启策略、网络模式、extra hosts 与 labels，再用新镜像重建同名容器。环境变量通过 0600 临时 `--env-file` 传入，用完即删。重建后会等待容器 `healthy`、控制面 `/profiles`、面板根地址 200、内核 `/version` 以及至少一个可用出站节点；任一步失败都会用旧镜像 ID 和同一份快照回滚，并在错误信息里说明回滚结果。
 
 ## 换机场
 
@@ -173,4 +184,4 @@ sudo systemctl start node-dns-fix.service     # 让探测立刻重跑一次
 
 `docs/legacy/` 下是迁移期用的一次性脚本：拉两家机场订阅、生成候选规则 CSV、切组后核指纹与出口、模拟订阅源验地区组重筛、独立 mihomo 的 active 切换、产出 6000+ 条规则的产线。
 
-它们硬编码了当时的路径（`/opt/sub-store/data/sub-store.json`、`/etc/mihomo-prod/config.yaml`、`/opt/mihomo`），机场名也已替换成占位值。**留作方法参考，不要直接跑**。今天要做的事，`metaxdctl.py` 四个子命令已经覆盖。
+它们硬编码了当时的路径（`/opt/sub-store/data/sub-store.json`、`/etc/mihomo-prod/config.yaml`、`/opt/mihomo`），机场名也已替换成占位值。**留作方法参考，不要直接跑**。今天要做的事，`metaxdctl.py` 五个子命令已经覆盖。

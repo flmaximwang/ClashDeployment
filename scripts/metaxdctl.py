@@ -5,6 +5,7 @@
     sync      从 GitHub 拉取覆写并收敛（幂等；每小时由 systemd 触发）
     status    只读体检：容器、激活配置、规则/规则组/地区组/出口
     rollback  把 Merge 恢复到上一次成功同步前的快照并重新激活
+    update    拉取配置的镜像并安全更新运行中的容器（校验失败自动回滚）
 
 所有子命令都只做“收敛到期望状态”，不做增量补丁：期望状态 = merge-base.yaml
 加上 GitHub 仓库里的 shared-rules.yaml，二者都由仓库唯一决定。
@@ -19,6 +20,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, Request, build_opener
@@ -31,8 +33,7 @@ UNITS_DIR = REPO_ROOT / 'systemd'
 
 IMAGE = os.environ.get(
     'METAXD_IMAGE',
-    'ghcr.io/metacubex/metacubexd-server@sha256:'
-    'b34d29f7bc50d0aeb4d211e276467cdcd5459b8c1ef7bbf217acdbce1bbd7bfb',
+    'ghcr.io/metacubex/metacubexd-server:latest',
 )
 GH = os.environ.get('METAXD_GH', 'gh')
 
@@ -424,6 +425,285 @@ def status(args) -> None:
         log(json.dumps(metaxd.verify(running, traffic=True), ensure_ascii=False, indent=2))
 
 
+# --------------------------------------------------------------------------- update
+
+UPDATE_HEALTH_TIMEOUT = 120
+UPDATE_READY_TIMEOUT = 60
+UPDATE_NODES_TIMEOUT = 120
+
+
+def pull_image(image: str) -> None:
+    result = subprocess.run(['docker', 'pull', image], capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or '').strip()
+        raise RuntimeError(f'拉取镜像 {image} 失败：{detail or f"exit code {result.returncode}"}')
+
+
+def docker_inspect(name: str) -> dict | None:
+    result = subprocess.run(['docker', 'inspect', name], capture_output=True, text=True, check=False)
+    if result.returncode != 0 or not result.stdout.strip():
+        return None
+    try:
+        data = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        return None
+    return data[0] if data else None
+
+
+def image_info(ref: str) -> dict:
+    result = subprocess.run(['docker', 'image', 'inspect', ref], capture_output=True, text=True, check=False)
+    if result.returncode != 0 or not result.stdout.strip():
+        detail = (result.stderr or result.stdout or '').strip()
+        raise RuntimeError(f'读取镜像信息失败（{ref}）：{detail or f"exit code {result.returncode}"}')
+    try:
+        data = json.loads(result.stdout)
+    except json.JSONDecodeError as error:
+        raise RuntimeError(f'读取镜像信息失败（{ref}）：{error}') from None
+    if not data:
+        raise RuntimeError(f'读取镜像信息失败（{ref}）：没有返回内容')
+    info = data[0]
+    digests = info.get('RepoDigests') or []
+    return {
+        'id': info.get('Id') or '',
+        'digest': digests[0] if digests else '',
+    }
+
+
+def container_health(name: str = metaxd.CONTAINER) -> str:
+    result = subprocess.run(
+        ['docker', 'inspect', '--format',
+         '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}', name],
+        capture_output=True, text=True, check=False,
+    )
+    return result.stdout.strip()
+
+
+def snapshot_container(info: dict) -> dict:
+    config = info.get('Config') or {}
+    host = info.get('HostConfig') or {}
+    restart = host.get('RestartPolicy') or {}
+    return {
+        'env': list(config.get('Env') or []),
+        'mounts': list(info.get('Mounts') or []),
+        'port_bindings': host.get('PortBindings') or {},
+        'restart_policy': restart.get('Name') or '',
+        'restart_retries': restart.get('MaximumRetryCount') or 0,
+        'network_mode': host.get('NetworkMode') or '',
+        'extra_hosts': list(host.get('ExtraHosts') or []),
+        'labels': dict(config.get('Labels') or {}),
+    }
+
+
+def mount_args(mounts: list[dict]) -> list[str]:
+    args: list[str] = []
+    for mount in mounts:
+        mount_type = mount.get('Type') or 'bind'
+        target = mount.get('Destination') or mount.get('Target')
+        if not target:
+            continue
+        if mount_type == 'volume':
+            source = mount.get('Name') or ''
+        else:
+            source = mount.get('Source') or ''
+        fields = [f'type={mount_type}', f'target={target}']
+        if source:
+            fields.append(f'source={source}')
+        rw = mount.get('RW')
+        if rw is False or (rw is None and str(mount.get('Mode') or '').startswith('ro')):
+            fields.append('readonly')
+        propagation = mount.get('Propagation')
+        if mount_type == 'bind' and propagation and propagation != 'rprivate':
+            fields.append(f'bind-propagation={propagation}')
+        args.extend(['--mount', ','.join(fields)])
+    return args
+
+
+def port_args(bindings: dict) -> list[str]:
+    args: list[str] = []
+    for container_port, host_bindings in (bindings or {}).items():
+        port, _, proto = str(container_port).partition('/')
+        suffix = f'/{proto}' if proto and proto != 'tcp' else ''
+        for binding in host_bindings or []:
+            if not isinstance(binding, dict):
+                continue
+            host_ip = binding.get('HostIp') or ''
+            host_port = binding.get('HostPort') or ''
+            if host_ip:
+                ip = f'[{host_ip}]' if ':' in host_ip else host_ip
+                spec = f'{ip}:{host_port}:{port}{suffix}'
+            elif host_port:
+                spec = f'{host_port}:{port}{suffix}'
+            else:
+                spec = f'{port}{suffix}'
+            args.extend(['-p', spec])
+    return args
+
+
+def create_container(snapshot: dict, image: str) -> None:
+    fd, env_name = tempfile.mkstemp(prefix='metaxd-env-', suffix='.env')
+    env_path = Path(env_name)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+            fd = -1
+            for entry in snapshot.get('env') or []:
+                handle.write(f'{entry}\n')
+
+        command = ['docker', 'run', '-d', '--name', metaxd.CONTAINER, '--env-file', str(env_path)]
+        restart_policy = snapshot.get('restart_policy') or ''
+        if restart_policy:
+            if restart_policy == 'on-failure' and snapshot.get('restart_retries'):
+                restart_policy = f'on-failure:{snapshot["restart_retries"]}'
+            command.extend(['--restart', restart_policy])
+        network_mode = snapshot.get('network_mode') or ''
+        if network_mode and network_mode != 'default':
+            command.extend(['--network', network_mode])
+        command.extend(mount_args(snapshot.get('mounts') or []))
+        command.extend(port_args(snapshot.get('port_bindings') or {}))
+        for host in snapshot.get('extra_hosts') or []:
+            command.extend(['--add-host', str(host)])
+        for key, value in (snapshot.get('labels') or {}).items():
+            command.extend(['--label', f'{key}={value}'])
+        command.append(image)
+
+        result = subprocess.run(command, capture_output=True, text=True, check=False)
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout or '').strip()
+            raise RuntimeError(f'创建容器失败：{detail or f"exit code {result.returncode}"}')
+    finally:
+        if fd >= 0:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        env_path.unlink(missing_ok=True)
+
+
+def panel_http_status() -> int | None:
+    opener = build_opener(ProxyHandler({}))
+    try:
+        with opener.open(Request(f'http://127.0.0.1:{metaxd.UI_PORT}/'), timeout=10) as response:
+            return response.status
+    except (HTTPError, URLError, OSError):
+        return None
+
+
+def ready_outbound_nodes():
+    nodes, counts = metaxd.all_outbound_nodes()
+    return (nodes, counts) if nodes else None
+
+
+def wait_for_update_ready():
+    metaxd.wait_for(
+        lambda: container_health() == 'healthy',
+        f'容器 {metaxd.CONTAINER} 在 {UPDATE_HEALTH_TIMEOUT} 秒内未变为 healthy',
+        timeout=UPDATE_HEALTH_TIMEOUT,
+    )
+    metaxd.wait_for(
+        lambda: metaxd.control('/profiles') is not None,
+        'All-in-one 控制面未就绪',
+        timeout=UPDATE_READY_TIMEOUT,
+    )
+    metaxd.wait_for(
+        lambda: panel_http_status() == 200,
+        f'面板根地址 http://127.0.0.1:{metaxd.UI_PORT}/ 未返回 HTTP 200',
+        timeout=UPDATE_READY_TIMEOUT,
+    )
+    version = metaxd.wait_for(
+        lambda: metaxd.clash('/version'),
+        '内核 API 不可用',
+        timeout=UPDATE_READY_TIMEOUT,
+    )
+    metaxd.wait_for(
+        ready_outbound_nodes,
+        '内核没有任何可用的出站 provider/node',
+        timeout=UPDATE_NODES_TIMEOUT,
+    )
+    return version
+
+
+def core_version_value(response) -> str | None:
+    if isinstance(response, dict):
+        return response.get('version') or None
+    return response or None
+
+
+def optional_core_version() -> str | None:
+    try:
+        return core_version_value(metaxd.clash('/version'))
+    except (RuntimeError, OSError):
+        return None
+
+
+def update(args) -> None:
+    if shutil.which('docker') is None:
+        raise RuntimeError('缺少 docker')
+    pull_image(IMAGE)
+    info = docker_inspect(metaxd.CONTAINER)
+    if info is None:
+        raise RuntimeError(f'容器 {metaxd.CONTAINER} 不存在，请先运行 install')
+
+    previous_image = info.get('Image') or ''
+    new_meta = image_info(IMAGE)
+    new_image = new_meta['id']
+    if previous_image == new_image:
+        log(json.dumps({
+            'updated': False,
+            'previous_image': previous_image,
+            'new_image': new_image,
+            'image': IMAGE,
+            'digest': new_meta['digest'] or None,
+            'container_health': container_health(),
+            'core_version': optional_core_version(),
+        }, ensure_ascii=False, indent=2))
+        log('镜像已是最新，未重建容器')
+        return
+
+    snapshot = snapshot_container(info)
+    log(f'镜像有更新：{previous_image} -> {new_image}')
+    result = subprocess.run(
+        ['docker', 'rm', '-f', metaxd.CONTAINER],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or '').strip()
+        raise RuntimeError(f'删除旧容器失败：{detail or f"exit code {result.returncode}"}')
+
+    try:
+        create_container(snapshot, new_image)
+        version = core_version_value(wait_for_update_ready())
+        health = container_health()
+    except Exception as error:
+        log(f'更新失败，开始回滚到原镜像 {previous_image}：{error}')
+        rollback_error = None
+        try:
+            subprocess.run(
+                ['docker', 'rm', '-f', metaxd.CONTAINER],
+                capture_output=True, text=True, check=False,
+            )
+            create_container(snapshot, previous_image)
+            metaxd.wait_for(
+                lambda: metaxd.control('/profiles') is not None,
+                '回滚后控制面未就绪',
+                timeout=90,
+            )
+        except Exception as rollback_failure:
+            rollback_error = rollback_failure
+        if rollback_error is not None:
+            raise RuntimeError(f'更新失败：{error}；回滚失败：{rollback_error}') from error
+        raise RuntimeError(f'更新失败：{error}；回滚成功，已恢复原镜像') from error
+
+    log(json.dumps({
+        'updated': True,
+        'previous_image': previous_image,
+        'new_image': new_image,
+        'image': IMAGE,
+        'digest': new_meta['digest'] or None,
+        'container_health': health,
+        'core_version': version,
+    }, ensure_ascii=False, indent=2))
+
+
 # --------------------------------------------------------------------------- main
 
 def main() -> int:
@@ -457,6 +737,9 @@ def main() -> int:
     p = sub.add_parser('rollback', help='回滚到上次同步前')
     p.add_argument('--skip-traffic', action='store_true')
     p.set_defaults(func=rollback)
+
+    p = sub.add_parser('update', help='拉取配置镜像并安全更新运行中的容器')
+    p.set_defaults(func=update)
 
     args = parser.parse_args()
     try:
