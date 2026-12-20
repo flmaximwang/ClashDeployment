@@ -22,7 +22,7 @@
 1. 打开 **Clash Verge Rev** → **订阅（Profiles）**。
 2. 在「全局扩展脚本（Global Extend Script）」中右键 → **编辑文件**（或新建全局扩展脚本），将 [`global-override.js`](global-override.js) 的完整内容粘贴保存；或在「全局扩展脚本」启用该脚本。
 3. 确认 Clash Verge Rev 设置中已启用兼容 Mihomo 的规则支持（GeoData 文件正常加载；如需域名嗅探或 TUN 模式，直接在客户端界面开关即可）。
-4. 切换到任意机场订阅，在「代理」与「规则」页面确认已加载自管策略组（共 39 个）与规则（以 `MATCH,Final` 收尾）。
+4. 切换到任意机场订阅，在「代理」与「规则」页面确认已加载自管策略组（共 40 个）与规则（以 `MATCH,Final` 收尾）。
 
 ## 重新编译
 

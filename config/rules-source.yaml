@@ -7,9 +7,9 @@
 meta:
   name: 通用分流（订阅无关）
   author: Hermes
-  date: '2026-12-15'
-  version: 3.2.0
-  desc: "订阅无关全接管分流（proxy-groups + rules #!replace），参考 ClashDeployment 规则体系：\n· 通用：通用节点（select，可选自动选择 / 手动选择 / 各地区节点，承接非特殊域名与 MATCH 兜底）\n· 出口：手动选择（全节点手选）、自动选择（url-test 自动挑最快）\n· 地区：\U0001F1ED\U0001F1F0香港节点 / \U0001F3DD️台湾节点 / \U0001F1EF\U0001F1F5日本节点 / \U0001F1F8\U0001F1EC新加坡节点 / \U0001F1FA\U0001F1F8美国节点 / \U0001F1F0\U0001F1F7韩国节点 / \U0001F1EC\U0001F1E7英国节点\n· 特殊组：Google AI（Antigravity + Gemini，不含香港）、学术服务（学术出版 / 文献库，\n  可整体切 DIRECT）、AI服务、中国大陆 AI、静态资源、苹果服务、谷歌服务、微软服务、Github、\n  哔哩哔哩、巴哈姆特、Youtube、Netflix、TikTok、Telegram、Twitter、广告拦截\n· 地域：GEOIP,LAN/CN → DIRECT，其余 → 通用节点"
+  date: '2026-12-20'
+  version: 3.3.0
+  desc: "订阅无关全接管分流（proxy-groups + rules #!replace），参考 ClashDeployment 规则体系：\n· 通用：通用节点（select，可选自动选择 / 手动选择 / 各地区节点，承接非特殊域名与 MATCH 兜底）\n· 出口：手动选择（全节点手选）、自动选择（url-test 自动挑最快）\n· 地区：\U0001F1ED\U0001F1F0香港节点 / \U0001F3DD️台湾节点 / \U0001F1EF\U0001F1F5日本节点 / \U0001F1F8\U0001F1EC新加坡节点 / \U0001F1FA\U0001F1F8美国节点 / \U0001F1F0\U0001F1F7韩国节点 / \U0001F1EC\U0001F1E7英国节点\n· 特殊组：Google AI（Antigravity + Gemini，不含香港）、反VPN直连（签证预约 / 移民政务 / 强风控站点，默认 DIRECT）、学术服务（学术出版 / 文献库，\n  可整体切 DIRECT）、AI服务、中国大陆 AI、静态资源、苹果服务、谷歌服务、微软服务、Github、\n  哔哩哔哩、巴哈姆特、Youtube、Netflix、TikTok、Telegram、Twitter、广告拦截\n· 地域：GEOIP,LAN/CN → DIRECT，其余 → 通用节点"
 target_mappings:
   stash:
     groups:
@@ -33,6 +33,7 @@ target_mappings:
       - 🇰🇷韩国节点
       - 🇬🇧英国节点
       - Google AI
+      - 反VPN直连
       - 学术服务
       - AI服务
       - 中国大陆 AI
@@ -208,6 +209,20 @@ proxy-groups:
   - 新加坡节点
   - 台湾节点
   - 自动选择
+- name: 反VPN直连
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Direct.png
+  type: select
+  proxies:
+  - DIRECT
+  - 选择代理
+  - 英国节点
+  - 美国节点
+  - 韩国节点
+  - 日本节点
+  - 新加坡节点
+  - 台湾节点
+  - 香港节点
+  - 手动选择
 - name: 学术服务
   icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Bookpedia.png
   type: select
@@ -663,6 +678,7 @@ proxy-groups:
   - 静态资源
   - AI服务
   - Google AI
+  - 反VPN直连
   - 学术服务
   - 中国大陆 AI
   - 加密货币
@@ -761,6 +777,62 @@ rules:
     targets:
     - mihomo
   - RULE-SET,AdditionalFilter,广告拦截
+- section: 反VPN直连（签证预约 / 移民政务 / 强风控站点；默认 DIRECT）
+  items:
+  # VFS Global（含 atlantis-abs-uk.vfsglobal.com）
+  - DOMAIN-SUFFIX,vfsglobal.com,反VPN直连
+  - DOMAIN-SUFFIX,vfsglobal.cn,反VPN直连
+  - DOMAIN-SUFFIX,vfsglobal.com.cn,反VPN直连
+  - DOMAIN-SUFFIX,vfsglobal.co.uk,反VPN直连
+  - DOMAIN-SUFFIX,vfsglobalonline.com,反VPN直连
+  - DOMAIN-SUFFIX,vfsevisa.com,反VPN直连
+  - DOMAIN-SUFFIX,vfshelpline.com,反VPN直连
+  - DOMAIN-SUFFIX,vfs-uk-cn.com,反VPN直连
+  # 其他签证中心（TLScontact / BLS / Capago / GVCW / Almaviva / 美签预约）
+  - DOMAIN-SUFFIX,tlscontact.com,反VPN直连
+  - DOMAIN-SUFFIX,blsspainvisa.com,反VPN直连
+  - DOMAIN-SUFFIX,blsinternational.com,反VPN直连
+  - DOMAIN-SUFFIX,capago.eu,反VPN直连
+  - DOMAIN-SUFFIX,gvcworld.eu,反VPN直连
+  - DOMAIN-SUFFIX,almaviva-visa.services,反VPN直连
+  - DOMAIN-SUFFIX,ustraveldocs.com,反VPN直连
+  - DOMAIN-SUFFIX,usvisascheduling.com,反VPN直连
+  - DOMAIN-SUFFIX,usvisa-info.com,反VPN直连
+  - DOMAIN-SUFFIX,ceac.state.gov,反VPN直连
+  # 主要国家移民 / 签证 / 出入境官网（含 UKVI / UKVCAS）
+  - DOMAIN-SUFFIX,gov.uk,反VPN直连
+  - DOMAIN-SUFFIX,ukvcas.co.uk,反VPN直连
+  - DOMAIN-SUFFIX,france-visas.gouv.fr,反VPN直连
+  - DOMAIN-SUFFIX,diplo.de,反VPN直连
+  - DOMAIN-SUFFIX,evus.gov,反VPN直连
+  - DOMAIN-SUFFIX,esta.cbp.dhs.gov,反VPN直连
+  - DOMAIN-SUFFIX,i94.cbp.dhs.gov,反VPN直连
+  - DOMAIN-SUFFIX,ircc.canada.ca,反VPN直连
+  - DOMAIN-SUFFIX,cic.gc.ca,反VPN直连
+  - DOMAIN-SUFFIX,homeaffairs.gov.au,反VPN直连
+  - DOMAIN-SUFFIX,immigration.govt.nz,反VPN直连
+  - DOMAIN-SUFFIX,evisa.mofa.go.jp,反VPN直连
+  # 强反代理风控：实名核验（KYC）与票务 / 廉航
+  - DOMAIN-SUFFIX,yoti.com,反VPN直连
+  - DOMAIN-SUFFIX,onfido.com,反VPN直连
+  - DOMAIN-SUFFIX,withpersona.com,反VPN直连
+  - DOMAIN-SUFFIX,sumsub.com,反VPN直连
+  - DOMAIN-SUFFIX,ticketmaster.com,反VPN直连
+  - DOMAIN-SUFFIX,ticketmaster.co.uk,反VPN直连
+  - DOMAIN-SUFFIX,ryanair.com,反VPN直连
+  - DOMAIN-SUFFIX,easyjet.com,反VPN直连
+  - DOMAIN-SUFFIX,ivisa.com,反VPN直连
+  # 强反代理风控：跨国支付 / 银行 / 券商（stripe.com 仍保留在 AI服务）
+  - DOMAIN-SUFFIX,paypal.com,反VPN直连
+  - DOMAIN-SUFFIX,paypalobjects.com,反VPN直连
+  - DOMAIN-SUFFIX,wise.com,反VPN直连
+  - DOMAIN-SUFFIX,transferwise.com,反VPN直连
+  - DOMAIN-SUFFIX,revolut.com,反VPN直连
+  - DOMAIN-SUFFIX,hsbc.com,反VPN直连
+  - DOMAIN-SUFFIX,hsbc.co.uk,反VPN直连
+  - DOMAIN-SUFFIX,hsbc.com.hk,反VPN直连
+  - DOMAIN-SUFFIX,interactivebrokers.com,反VPN直连
+  - DOMAIN-SUFFIX,ibkr.com,反VPN直连
 - section: 学术服务（出版 / 文献库 / 预印本 / 学术索引；须早于谷歌服务）
   items:
   - DOMAIN,scholar.google.com,学术服务
