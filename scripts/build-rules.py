@@ -2,10 +2,10 @@
 """统一规则编译器 CLI：从 config/base.yaml + config/rules/*.yaml 编译三端覆写产物。
 
 模块化实现见 scripts/build_rules/：
-  - core.py    共享加载、目标筛选、映射与去重
-  - mihomo.py  Mihomo / MetaCubeXD 校验与 YAML 渲染
-  - verge.py   Clash Verge Rev JS 渲染
-  - stash.py   Stash 校验与 .stoverride YAML 渲染
+  - core.py             共享加载、目标筛选、映射与去重
+  - mihomo.py           Mihomo / MetaCubeXD 校验与 YAML 渲染
+  - clash_verge_rev.py  Clash Verge Rev JS 渲染
+  - stash.py            Stash 校验与 .stoverride YAML 渲染
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ if str(SCRIPT_DIR) not in sys.path:
 from build_rules.core import load_source  # noqa: E402
 from build_rules.mihomo import build_mihomo_doc, render_mihomo_yaml  # noqa: E402
 from build_rules.stash import build_stash_doc, render_stash_yaml  # noqa: E402
-from build_rules.verge import render_verge_js  # noqa: E402
+from build_rules.clash_verge_rev import render_verge_js  # noqa: E402
 
 DEFAULT_BASE = REPO_ROOT / 'config' / 'base.yaml'
 DEFAULT_RULES_DIR = REPO_ROOT / 'config' / 'rules'

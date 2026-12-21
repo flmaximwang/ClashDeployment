@@ -237,7 +237,7 @@ config/
   base.yaml                 基础定义（元信息 / 端侧组名映射 / rule-providers / proxy-groups）
   rules/                    按功能策略组拆分的规则文件（三端共用，文件数字前缀即匹配顺序）
 scripts/build-rules.py      统一规则编译器（生成 shared-rules.yaml / global-override.js / General.stoverride）
-scripts/build_rules/        编译器模块（core.py / mihomo.py / verge.py / stash.py）
+scripts/build_rules/        编译器模块（core.py / mihomo.py / clash_verge_rev.py / stash.py）
 deployment/metacubexd/      Ubuntu Server（Mihomo + MetaCubeXD）部署与运维
   README.md                 目录清单与升级/部署说明
   shared-rules.yaml         编译产物：Mihomo 覆写快照（自动生成，勿手改）
