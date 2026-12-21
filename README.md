@@ -2,9 +2,9 @@
 
 本仓库包含面向不同运行平台的「机场只提供节点、规则与策略组自管」代理部署方案，按运行平台选用：
 
-- **Ubuntu Server（Mihomo + MetaCubeXD）**：下文主文档，适合在 Linux 服务器上通过容器 + `systemd` 定时器自动同步 `config/shared-rules.yaml`。
-- **桌面端（Clash Verge Rev）**：见 [clash-verge-rev/README.md](clash-verge-rev/README.md)，由 `config/rules-source.yaml` 编译生成全局扩展脚本 `clash-verge-rev/global-override.js`。
-- **macOS / iOS 客户端（Stash）**：见 [stash/README.md](stash/README.md)，通过 iCloud Drive 同步由 `config/rules-source.yaml` 编译得到的 `.stoverride` 覆写，全接管机场策略与规则，并可选集成 Stash 内置 Tailscale 节点。
+- **Ubuntu Server（Mihomo + MetaCubeXD）**：下文主文档，适合在 Linux 服务器上通过容器 + `systemd` 定时器自动同步 `deployment/metacubexd/shared-rules.yaml`。
+- **桌面端（Clash Verge Rev）**：见 [overrides/clash-verge-rev/README.md](overrides/clash-verge-rev/README.md)，由 `config/base.yaml` + `config/rules/*.yaml` 编译生成全局扩展脚本 `overrides/clash-verge-rev/global-override.js`。
+- **macOS / iOS 客户端（Stash）**：见 [overrides/stash/README.md](overrides/stash/README.md)，通过 iCloud Drive 同步由 `config/base.yaml` + `config/rules/*.yaml` 编译得到的 `.stoverride` 覆写，全接管机场策略与规则，并可选集成 Stash 内置 Tailscale 节点。
 
 ---
 
@@ -49,7 +49,7 @@
 
 - Ubuntu 24.04（22.04 也可），Docker 已装。
 - 宿主机上有一个 `mihomo` 二进制和配套 geo 数据（`Country.mmdb`、`geoip.dat`、`geosite.dat`）。默认从 `/opt/mihomo/` 取，可用 `--mihomo-bin` 指定目录。
-- 一个 GitHub 仓库，里面有一个 `shared-rules.yaml`，只含 `rules` / `rule-providers` / `proxy-groups` 三段。位置优先取 `config/shared-rules.yaml`，没有则取根目录 `shared-rules.yaml`，所以既可以指本仓库，也可以指一个只放规则的独立仓库。私有仓库需要一个能读它的 token（`GH_TOKEN` / `GITHUB_TOKEN`，或机器上已登录的 `gh`）。公开仓库两者都可以不配。
+- 一个 GitHub 仓库，里面有一个 `shared-rules.yaml`，只含 `rules` / `rule-providers` / `proxy-groups` 三段。位置依次尝试 `deployment/metacubexd/shared-rules.yaml`、`config/build/shared-rules.yaml`、`config/shared-rules.yaml`、根目录 `shared-rules.yaml`，兼容本仓库、旧版布局和独立规则仓库。私有仓库需要一个能读它的 token（`GH_TOKEN` / `GITHUB_TOKEN`，或机器上已登录的 `gh`）。公开仓库两者都可以不配。
 - 一个机场订阅 URL。
 
 `shared-rules.yaml` 的校验规则在 `metaxdctl.py:check_shared()` 里，装机与每次同步都会跑：三键齐全、`rules` 非空且唯一的 `MATCH` 收尾、策略组引用的组必须存在、`filter` 必须能编译成正则、`url-test` 组必须有 `url`、且至少有一个非 `GLOBAL` 策略组通过 `include-all` / `include-all-providers` / `use` 动态吸纳节点。
@@ -91,7 +91,7 @@ curl -X PUT http://127.0.0.1:9090/providers/proxies/<name> \
 
 ### 多机场订阅池 & 面板一键切换
 
-因为 `shared-rules.yaml` 使用 `include-all: true` 而不硬编码任何 provider 名字，你可以直接在 MetaCubeXD 面板的「配置文件」页创建任意多个基础配置（参考 `config/providers.example.yaml`）：
+因为 `shared-rules.yaml` 使用 `include-all: true` 而不硬编码任何 provider 名字，你可以直接在 MetaCubeXD 面板的「配置文件」页创建任意多个基础配置（参考 `deployment/metacubexd/providers.example.yaml`）：
 
 - `机场订阅池 1`：包含 `renzhe` + `mojie` 两个 `proxy-providers`（地区组自动混合测速）
 - `机场订阅池 2`：只放单个机场，或另一组多机场组合
@@ -105,7 +105,7 @@ curl -X PUT http://127.0.0.1:9090/providers/proxies/<name> \
 ## 装机
 
 ```bash
-sudo python3 scripts/metaxdctl.py install \
+sudo python3 deployment/metacubexd/metaxdctl.py install \
     --secret '你的内核 secret' \
     --airport-name '机场名' \
     --airport-url 'https://机场订阅链接' \
@@ -152,7 +152,7 @@ install 做的事，按顺序：
 镜像默认使用浮动的 `ghcr.io/metacubex/metacubexd-server:latest`，不再按 digest 钉死；需要可复现时用环境变量 `METAXD_IMAGE` 指定标签或 digest。升级用：
 
 ```bash
-sudo python3 scripts/metaxdctl.py update
+sudo python3 deployment/metacubexd/metaxdctl.py update
 ```
 
 `update` 的行为：
@@ -183,7 +183,7 @@ sudo python3 scripts/metaxdctl.py update
 
 ## 定时器
 
-`systemd/metacubexd-rules-sync.service` 装进 `/etc/systemd/system/` 时，`{{ROOT}}` 会替换成实际部署目录，所以改部署路径不需要改单元。
+`deployment/metacubexd/systemd/metacubexd-rules-sync.service` 装进 `/etc/systemd/system/` 时，`{{ROOT}}` 会替换成实际部署目录，所以改部署路径不需要改单元。
 
 ```ini
 ExecStart=/usr/bin/python3 {{ROOT}}/scripts/metaxdctl.py sync
@@ -191,7 +191,7 @@ ExecStart=/usr/bin/python3 {{ROOT}}/scripts/metaxdctl.py sync
 
 `Type=oneshot`、`UMask=0077`、`TimeoutStartSec=5min`；timer 是 `OnCalendar=hourly`、`Persistent=true`。日志用 `journalctl -u metacubexd-rules-sync` 看。
 
-另有一个独立的 `node-dns-fix` 定时器（`systemd/node-dns-fix.{service,timer}`，每 10 分钟一次），只负责在机场域名被国内 DNS 解析到死 IP 时把 hosts 找回来：代理健康时什么都不做，不重载连接。见 [docs/node-dns-entry.md](docs/node-dns-entry.md)。
+另有一个独立的 `node-dns-fix` 定时器（`deployment/metacubexd/systemd/node-dns-fix.{service,timer}`，每 10 分钟一次），只负责在机场域名被国内 DNS 解析到死 IP 时把 hosts 找回来：代理健康时什么都不做，不重载连接。见 [docs/node-dns-entry.md](docs/node-dns-entry.md)。
 
 ## 改配置的正确姿势
 
@@ -216,7 +216,7 @@ export METAXD_ROOT=/tmp/mx-test METAXD_CONTAINER=mx-test \
        METAXD_UI_PORT=18788 METAXD_API_PORT=19090 \
        METAXD_PROXY_PORT=17899 METAXD_DNS_PORT=11553 \
        METAXD_UNIT_DIR=/tmp/mx-test/units
-sudo -E python3 scripts/metaxdctl.py install ... --skip-units
+sudo -E python3 deployment/metacubexd/metaxdctl.py install ... --skip-units
 ```
 
 可用变量：`METAXD_ROOT`、`METAXD_CONTAINER`、`METAXD_MERGE_NAME`、`METAXD_UI_PORT`、`METAXD_API_PORT`、`METAXD_PROXY_PORT`、`METAXD_DNS_PORT`、`METAXD_UNIT_DIR`、`METAXD_IMAGE`、`METAXD_GITHUB_PROXY`、`METAXD_GH`。
@@ -232,19 +232,25 @@ sudo -E python3 scripts/metaxdctl.py install ... --skip-units
 ## 目录
 
 ```
-config/merge-base.yaml      运行时骨架
-config/providers.example.yaml  多机场平等订阅清单示例（复制为 config/providers.yaml 使用）
-config/rules-source.yaml    统一规则唯一真相源（编译生成 Mihomo / Clash Verge Rev / Stash）
-config/mihomo-extra-rules.yaml  Mihomo 补充域名表
-config/shared-rules.yaml    编译产物：Mihomo 覆写快照
-scripts/metaxd.py           公共库
-scripts/metaxdctl.py        CLI
+Makefile                    常用命令入口（make build / make check / make verify）
+config/
+  base.yaml                 基础定义（元信息 / 端侧组名映射 / rule-providers / proxy-groups）
+  rules/                    按功能策略组拆分的规则文件（三端共用，文件数字前缀即匹配顺序）
 scripts/build-rules.py      统一规则编译器（生成 shared-rules.yaml / global-override.js / General.stoverride）
-scripts/build-clash-verge-rev.py  兼容入口（委托 build-rules.py）
-systemd/                    单元模板（{{ROOT}} 占位）
+scripts/build_rules/        编译器模块（core.py / mihomo.py / verge.py / stash.py）
+deployment/metacubexd/      Ubuntu Server（Mihomo + MetaCubeXD）部署与运维
+  README.md                 目录清单与升级/部署说明
+  shared-rules.yaml         编译产物：Mihomo 覆写快照（自动生成，勿手改）
+  metaxd.py                 公共库：控制面、内核面、校验
+  metaxdctl.py              CLI（install / sync / status / rollback / update）
+  node-dns-fix.py           入口域名 hosts 自愈脚本
+  merge-base.yaml           Mihomo 运行时骨架（DNS / sniffer / TUN / CORS）
+  providers.example.yaml    多机场订阅池示例模板（可选，按需复制使用）
+  systemd/                  systemd 单元模板（{{ROOT}} 占位）
 docs/architecture.md        为什么这样分层
 docs/operations.md          日常操作与故障处理
 docs/legacy/                历史迁移期的一次性工具（路径按当时环境，需改）
-clash-verge-rev/            编译产物：Clash Verge Rev 全局覆写脚本，见 clash-verge-rev/README.md
-stash/                      Stash（macOS / iOS）覆写部署流程，见 stash/README.md
+overrides/
+  clash-verge-rev/          编译产物：Clash Verge Rev 全局覆写脚本，见 overrides/clash-verge-rev/README.md
+  stash/                    Stash（macOS / iOS）覆写部署流程，见 overrides/stash/README.md
 ```

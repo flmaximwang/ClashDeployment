@@ -1,0 +1,23 @@
+- section: QUIC 阻断、内网直连与 Discord（Mihomo）
+  targets:
+  - mihomo
+  items:
+  - AND,((DST-PORT,443),(NETWORK,UDP)),REJECT
+  - GEOIP,private,DIRECT,no-resolve
+  - DOMAIN-SUFFIX,discord.com,选择代理
+  - DOMAIN-SUFFIX,discord.gg,选择代理
+  - DOMAIN-SUFFIX,discordapp.com,选择代理
+  - DOMAIN-SUFFIX,discordapp.net,选择代理
+  - DOMAIN-SUFFIX,discord.co,选择代理
+  - DOMAIN-SUFFIX,discord.media,选择代理
+- section: 广告拦截
+  items:
+  - rule: RULE-SET,ADBlock,广告拦截
+    targets:
+    - mihomo
+  - RULE-SET,AdditionalFilter,广告拦截
+  - DOMAIN-SUFFIX,appsflyer.com,广告拦截
+  - DOMAIN-SUFFIX,doubleclick.net,广告拦截
+  - DOMAIN-SUFFIX,mmstat.com,广告拦截
+  - DOMAIN-SUFFIX,ping0.cc,广告拦截
+  - DOMAIN-SUFFIX,vungle.com,广告拦截

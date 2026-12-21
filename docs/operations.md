@@ -48,7 +48,7 @@ sudo python3 /opt/metacubexd-prod/scripts/metaxdctl.py rollback
 
 ## 改运行时骨架
 
-DNS、sniffer、TUN、CORS、`mode` 这些在 `config/merge-base.yaml`。改完要重新装机：
+DNS、sniffer、TUN、CORS、`mode` 这些在仓库 `deployment/metacubexd/merge-base.yaml`（部署到服务器后位于 `/opt/metacubexd-prod/config/merge-base.yaml`）。改完要重新装机：
 
 ```bash
 sudo python3 /opt/metacubexd-prod/scripts/metaxdctl.py install --force \
@@ -156,7 +156,7 @@ sudo systemctl start node-dns-fix.service     # 让探测立刻重跑一次
 
 - 私有仓库没 token：`export GH_TOKEN=...`，或确保机器上有 `gh auth login` 的登录态（root 跑脚本时会 `runuser -u ubuntu` 借登录态）。
 - 网络问题：`METAXD_GITHUB_PROXY` 默认 `http://127.0.0.1:7890`，脚本在该代理与直连之间交替；代理本身挂了就设成空串走直连。
-- 只是想验证脚本：本地快照兜底 —— `install` 拉不到 GitHub 时会用仓库里的 `config/shared-rules.yaml`，但 `sync` 不会兜底（同步的语义就是「和 GitHub 一致」）。
+- 只是想验证脚本：本地快照兜底 —— `install` 拉不到 GitHub 时会用仓库里的 `deployment/metacubexd/shared-rules.yaml`，但 `sync` 不会兜底（同步的语义就是「和 GitHub 一致」）。
 
 ### 同步报 `写入期间激活配置发生变化`
 

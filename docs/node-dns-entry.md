@@ -44,7 +44,7 @@ hosts:
 
 ## 自愈
 
-`scripts/node-dns-fix.py` + `systemd/node-dns-fix.{service,timer}`：开机 2 分钟后跑一次，之后每 10 分钟一次。
+`deployment/metacubexd/node-dns-fix.py` + `deployment/metacubexd/systemd/node-dns-fix.{service,timer}`：开机 2 分钟后跑一次，之后每 10 分钟一次。
 
 逻辑：
 
@@ -65,9 +65,9 @@ hosts:
 ## 部署
 
 ```bash
-sudo install -m 755 -o root -g root scripts/node-dns-fix.py /opt/metacubexd-prod/scripts/node-dns-fix.py
-sudo install -m 644 systemd/node-dns-fix.service /etc/systemd/system/
-sudo install -m 644 systemd/node-dns-fix.timer   /etc/systemd/system/
+sudo install -m 755 -o root -g root deployment/metacubexd/node-dns-fix.py /opt/metacubexd-prod/scripts/node-dns-fix.py
+sudo install -m 644 deployment/metacubexd/systemd/node-dns-fix.service /etc/systemd/system/
+sudo install -m 644 deployment/metacubexd/systemd/node-dns-fix.timer   /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now node-dns-fix.timer
 sudo systemctl start node-dns-fix.service     # 立刻跑一次

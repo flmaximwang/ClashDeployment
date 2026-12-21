@@ -1,3 +1,5 @@
+# Ubuntu Server（Mihomo + MetaCubeXD）运行时基础骨架，仅含内核/环境参数（不含分流规则与节点）。
+# 仓库内位于 deployment/metacubexd/merge-base.yaml；install 部署到服务器时会落到 /opt/metacubexd-prod/config/merge-base.yaml。
 allow-lan: true
 bind-address: '*'
 ipv6: false

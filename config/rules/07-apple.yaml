@@ -1,0 +1,28 @@
+- section: 苹果服务（须早于 StaticResources）
+  items:
+  - DOMAIN,apple.comscoreresearch.com,苹果服务
+  - DOMAIN-SUFFIX,apple.com.cn,苹果服务
+  - DOMAIN-SUFFIX,apple.cn,苹果服务
+  - DOMAIN-SUFFIX,icloud.com.cn,苹果服务
+  - DOMAIN-SUFFIX,icloud-content.com.cn,苹果服务
+  - DOMAIN-SUFFIX,cdn-apple.com.cn,苹果服务
+  - DOMAIN-SUFFIX,aaplimg.com,苹果服务
+  - DOMAIN-SUFFIX,akadns.net,苹果服务
+  - DOMAIN-SUFFIX,apple-cloudkit.com,苹果服务
+  - DOMAIN-SUFFIX,apple-dns.net,苹果服务
+  - DOMAIN-SUFFIX,apple-livephotoskit.com,苹果服务
+  - DOMAIN-SUFFIX,apple-mapkit.com,苹果服务
+  - DOMAIN-SUFFIX,apple-relay.fastly-edge.com,苹果服务
+  - DOMAIN-SUFFIX,apple-relay.cloudflare.com,苹果服务
+  - DOMAIN-SUFFIX,apple.co,苹果服务
+  - DOMAIN-SUFFIX,apple.com,苹果服务
+  - DOMAIN-SUFFIX,apple.news,苹果服务
+  - DOMAIN-SUFFIX,appstore.com,苹果服务
+  - DOMAIN-SUFFIX,cdn-apple.com,苹果服务
+  - DOMAIN-SUFFIX,crashlytics.com,苹果服务
+  - DOMAIN-SUFFIX,icloud-content.com,苹果服务
+  - DOMAIN-SUFFIX,icloud.com,苹果服务
+  - DOMAIN-SUFFIX,itunes.com,苹果服务
+  - DOMAIN-SUFFIX,me.com,苹果服务
+  - DOMAIN-SUFFIX,mzstatic.com,苹果服务
+  - DOMAIN-SUFFIX,apple,苹果服务

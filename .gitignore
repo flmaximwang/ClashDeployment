@@ -12,7 +12,10 @@ validation-error.log
 
 # 订阅与节点内容（含真实凭据，绝不入库）
 config/providers.yaml
+config/src/providers.yaml
+deployment/metacubexd/providers.yaml
 config/mix-overlay.yaml
+config/src/mix-overlay.yaml
 *.sub.yaml
 airport.yaml
 data.yaml
@@ -20,10 +23,10 @@ mihomo-managed-rules.yaml
 rule-candidates.csv
 
 # Stash 含真实凭据的覆写（只提交 *.example.stoverride）
-stash/overrides/Tailscale.stoverride
-stash/overrides/Tailscale-iOS.stoverride
-stash/overrides/Tailscale-MacOS.stoverride
-stash/overrides/ClaudeCode.stoverride
+overrides/stash/overrides/Tailscale.stoverride
+overrides/stash/overrides/Tailscale-iOS.stoverride
+overrides/stash/overrides/Tailscale-MacOS.stoverride
+overrides/stash/overrides/ClaudeCode.stoverride
 
 # 编辑器
 .vscode/

@@ -27,9 +27,8 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 import metaxd
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-CONFIG_DIR = REPO_ROOT / 'config'
-UNITS_DIR = REPO_ROOT / 'systemd'
+HERE = Path(__file__).resolve().parent
+REPO_ROOT = HERE.parent.parent
 
 IMAGE = os.environ.get(
     'METAXD_IMAGE',
@@ -89,13 +88,41 @@ def github_get(url: str, raw=False) -> str:
     raise RuntimeError(f'拉取 GitHub 失败（{MAX_ATTEMPTS} 次）：{last}')
 
 
-SHARED_PATHS = ('config/shared-rules.yaml', 'shared-rules.yaml')
+SHARED_PATHS = (
+    'deployment/metacubexd/shared-rules.yaml',
+    'config/build/shared-rules.yaml',
+    'config/shared-rules.yaml',
+    'shared-rules.yaml',
+)
+LOCAL_BASE_CANDIDATES = (
+    HERE / 'merge-base.yaml',
+    HERE.parent / 'config' / 'merge-base.yaml',
+    REPO_ROOT / 'config' / 'merge-base.yaml',
+)
+LOCAL_SHARED_CANDIDATES = (
+    HERE / 'shared-rules.yaml',
+    HERE.parent / 'config' / 'shared-rules.yaml',
+    REPO_ROOT / 'config' / 'build' / 'shared-rules.yaml',
+    REPO_ROOT / 'config' / 'shared-rules.yaml',
+)
+UNITS_CANDIDATES = (
+    HERE / 'systemd',
+    HERE.parent / 'systemd',
+    REPO_ROOT / 'systemd',
+)
+
+
+def local_config_path(candidates: tuple[Path, ...], label: str) -> Path:
+    for path in candidates:
+        if path.exists():
+            return path
+    raise FileNotFoundError(f'找不到 {label}（试过 {", ".join(str(p) for p in candidates)}）')
 
 
 def fetch_shared(repo: str) -> tuple[dict, str]:
     """先取 commit SHA，再按 SHA 读文件，避免读到新旧混杂的内容。
 
-    路径兼容两种仓库布局：本仓库把覆写放在 config/ 下，独立规则仓库放根目录。
+    路径兼容本仓库 deployment/metacubexd/、旧版 config/build/ 与 config/ 以及独立规则仓库根目录。
     """
     commit = json.loads(github_get(f'https://api.github.com/repos/{repo}/commits/main'))['sha']
     last = 'not found'
@@ -209,7 +236,7 @@ def install(args) -> None:
         shared, commit = fetch_shared(args.repo)
         log(f'已取 GitHub {commit} 的覆写')
     except RuntimeError as error:
-        shared = metaxd.load_file(CONFIG_DIR / 'shared-rules.yaml')
+        shared = metaxd.load_file(local_config_path(LOCAL_SHARED_CANDIDATES, 'shared-rules.yaml'))
         commit = 'local-snapshot'
         log(f'拉取 GitHub 失败（{error}），改用仓库内快照')
 
@@ -260,10 +287,10 @@ def install(args) -> None:
 def install_files() -> None:
     """把脚本与静态配置拷进部署目录，systemd 单元因此不依赖仓库路径。"""
     items = [
-        (REPO_ROOT / 'scripts' / 'metaxd.py', metaxd.ROOT / 'scripts' / 'metaxd.py', 0o755),
-        (REPO_ROOT / 'scripts' / 'metaxdctl.py', metaxd.ROOT / 'scripts' / 'metaxdctl.py', 0o755),
-        (CONFIG_DIR / 'merge-base.yaml', metaxd.ROOT / 'config' / 'merge-base.yaml', 0o644),
-        (CONFIG_DIR / 'shared-rules.yaml', metaxd.ROOT / 'config' / 'shared-rules.yaml', 0o644),
+        (HERE / 'metaxd.py', metaxd.ROOT / 'scripts' / 'metaxd.py', 0o755),
+        (HERE / 'metaxdctl.py', metaxd.ROOT / 'scripts' / 'metaxdctl.py', 0o755),
+        (local_config_path(LOCAL_BASE_CANDIDATES, 'merge-base.yaml'), metaxd.ROOT / 'config' / 'merge-base.yaml', 0o644),
+        (local_config_path(LOCAL_SHARED_CANDIDATES, 'shared-rules.yaml'), metaxd.ROOT / 'config' / 'shared-rules.yaml', 0o644),
     ]
     for source, target, mode in items:
         if source.resolve() == target.resolve():
@@ -315,8 +342,9 @@ UNIT_DIR = Path(os.environ.get('METAXD_UNIT_DIR', '/etc/systemd/system'))
 
 
 def install_units() -> None:
+    units_dir = local_config_path(UNITS_CANDIDATES, 'systemd 目录')
     for unit in ('metacubexd-rules-sync.service', 'metacubexd-rules-sync.timer'):
-        text = (UNITS_DIR / unit).read_text().replace('{{ROOT}}', str(metaxd.ROOT))
+        text = (units_dir / unit).read_text().replace('{{ROOT}}', str(metaxd.ROOT))
         write(UNIT_DIR / unit, text, 0o644)
     if UNIT_DIR != Path('/etc/systemd/system'):
         log(f'已写入 {UNIT_DIR}（非默认目录，跳过 systemctl）')
@@ -329,7 +357,7 @@ def install_units() -> None:
 # --------------------------------------------------------------------------- sync
 
 def desired_merge(shared: dict) -> dict:
-    return metaxd.load_file(CONFIG_DIR / 'merge-base.yaml') | shared
+    return metaxd.load_file(local_config_path(LOCAL_BASE_CANDIDATES, 'merge-base.yaml')) | shared
 
 
 def sync(args) -> None:

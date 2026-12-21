@@ -1,0 +1,5 @@
+- section: 静态资源
+  items:
+  - RULE-SET,StaticResources,静态资源
+  - RULE-SET,CDNResources,静态资源
+  - RULE-SET,AdditionalCDNResources,静态资源

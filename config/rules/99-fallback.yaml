@@ -1,0 +1,20 @@
+- section: 在线 GFWList 规则集（三端共用）
+  items:
+  - RULE-SET,GFWList,选择代理
+- section: 地域兜底与 MATCH
+  items:
+  - rule: GEOIP,cn,DIRECT
+    targets:
+    - mihomo
+  - rule: MATCH,Final
+    targets:
+    - mihomo
+  - rule: GEOIP,LAN,DIRECT,no-resolve
+    targets:
+    - stash
+  - rule: GEOIP,CN,DIRECT
+    targets:
+    - stash
+  - rule: MATCH,选择代理
+    targets:
+    - stash

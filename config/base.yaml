@@ -1,0 +1,713 @@
+# 统一规则基础定义（元信息 / 端侧映射 / rule-providers / proxy-groups）
+# 规则条目按匹配优先级拆放在 config/rules/*.yaml（文件数字前缀即匹配顺序）。
+# 通过 scripts/build-rules.py 编译生成三端覆写：
+#   - deployment/metacubexd/shared-rules.yaml       (Mihomo / MetaCubeXD)
+#   - overrides/clash-verge-rev/global-override.js  (Clash Verge Rev)
+#   - overrides/stash/overrides/General.stoverride  (Stash)
+
+meta:
+  name: 通用分流
+  author: flmaximwang@icloud.com
+  date: '2026-12-20'
+  version: 3.3.0
+  desc: "适用于 Mihomo / MetaCubeXD / Clash Verge Rev / Stash 等客户端的代理规则, 使用时完全覆盖机场原始规则, 确保跨机场使用的一致性."
+target_mappings:
+  stash:
+    groups:
+      选择代理: 通用节点
+      香港节点: 🇭🇰香港节点
+      台湾节点: 🏝️台湾节点
+      新加坡节点: 🇸🇬新加坡节点
+      日本节点: 🇯🇵日本节点
+      美国节点: 🇺🇸美国节点
+      韩国节点: 🇰🇷韩国节点
+      英国节点: 🇬🇧英国节点
+    group_order:
+      - 通用节点
+      - 手动选择
+      - 自动选择
+      - 🇭🇰香港节点
+      - 🏝️台湾节点
+      - 🇯🇵日本节点
+      - 🇸🇬新加坡节点
+      - 🇺🇸美国节点
+      - 🇰🇷韩国节点
+      - 🇬🇧英国节点
+      - Google AI
+      - 反VPN直连
+      - 学术服务
+      - AI服务
+      - 中国大陆 AI
+      - 静态资源
+      - 苹果服务
+      - 谷歌服务
+      - 微软服务
+      - Github
+      - 哔哩哔哩
+      - 巴哈姆特
+      - Youtube
+      - Netflix
+      - TikTok
+      - Telegram
+      - Twitter
+      - 广告拦截
+rule-providers:
+- name: SogouInput
+  targets:
+  - mihomo
+  type: http
+  behavior: classical
+  format: text
+  interval: 86400
+  url: https://ruleset.skk.moe/Clash/non_ip/sogouinput.txt
+  path: ./ruleset/SogouInput.txt
+- name: StaticResources
+  type: http
+  behavior: domain
+  format: text
+  interval: 86400
+  url: https://ruleset.skk.moe/Clash/domainset/cdn.txt
+  path: ./ruleset/StaticResources.txt
+- name: CDNResources
+  type: http
+  behavior: classical
+  format: text
+  interval: 86400
+  url: https://ruleset.skk.moe/Clash/non_ip/cdn.txt
+  path: ./ruleset/CDNResources.txt
+- name: TikTok
+  type: http
+  behavior: classical
+  format: text
+  interval: 86400
+  url: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/ruleset/TikTok.list
+  path: ./ruleset/TikTok.list
+- name: SteamFix
+  type: http
+  behavior: classical
+  format: text
+  interval: 86400
+  url: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/ruleset/SteamFix.list
+  path: ./ruleset/SteamFix.list
+- name: AdditionalCDNResources
+  type: http
+  behavior: classical
+  format: text
+  interval: 86400
+  url: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/ruleset/AdditionalCDNResources.list
+  path: ./ruleset/AdditionalCDNResources.list
+- name: Weibo
+  targets:
+  - mihomo
+  type: http
+  behavior: classical
+  format: text
+  interval: 86400
+  url: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/ruleset/Weibo.list
+  path: ./ruleset/Weibo.list
+- name: GFWList
+  type: http
+  behavior: domain
+  format: yaml
+  interval: 86400
+  url: https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/gfw.txt
+  path: ./ruleset/GFWList.yaml
+- name: ADBlock
+  targets:
+  - mihomo
+  type: http
+  behavior: domain
+  format: mrs
+  interval: 86400
+  url: https://cdn.jsdelivr.net/gh/TG-Twilight/AWAvenue-Ads-Rule@main/Filters/AWAvenue-Ads-Rule-Clash.mrs
+  path: ./ruleset/ADBlock.mrs
+- name: AdditionalFilter
+  type: http
+  behavior: classical
+  format: text
+  interval: 86400
+  url: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/ruleset/AdditionalFilter.list
+  path: ./ruleset/AdditionalFilter.list
+proxy-groups:
+- name: 选择代理
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Proxy.png
+  type: select
+  proxies:
+  - 自动选择
+  - 故障转移
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+  stash:
+    name: 通用节点
+    proxies:
+    - 自动选择
+    - 手动选择
+    - 香港节点
+    - 台湾节点
+    - 日本节点
+    - 新加坡节点
+    - 美国节点
+    - 韩国节点
+    - 英国节点
+- name: 手动选择
+  icon: https://cdn.jsdelivr.net/gh/shindgewongxj/WHATSINStash@master/icon/select.png
+  include-all: true
+  type: select
+  stash:
+    filter: ^(?:[^c]|c[^u]|cu[^s]|cus[^t]|cust[^o]|custo[^m]).*[^A-Z-]
+- name: 静态资源
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Cloudflare.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: AI服务
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/ChatGPT.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 韩国节点
+  - 英国节点
+  - 手动选择
+  - DIRECT
+  stash:
+    proxies:
+    - 美国节点
+    - 选择代理
+    - 日本节点
+    - 新加坡节点
+    - 台湾节点
+    - 韩国节点
+    - 英国节点
+    - 手动选择
+    - DIRECT
+- name: Google AI
+  icon: https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.102.0/icons/antigravity-color.svg
+  type: select
+  proxies:
+  - 美国节点
+  - 日本节点
+  - 英国节点
+  - 韩国节点
+  - 新加坡节点
+  - 台湾节点
+  - 自动选择
+- name: 反VPN直连
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Direct.png
+  type: select
+  proxies:
+  - DIRECT
+  - 选择代理
+  - 英国节点
+  - 美国节点
+  - 韩国节点
+  - 日本节点
+  - 新加坡节点
+  - 台湾节点
+  - 香港节点
+  - 手动选择
+- name: 学术服务
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Bookpedia.png
+  type: select
+  proxies:
+  - 选择代理
+  - 美国节点
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 韩国节点
+  - 英国节点
+  - 手动选择
+  - DIRECT
+- name: 中国大陆 AI
+  icon: https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.102.0/icons/deepseek-color.svg
+  type: select
+  proxies:
+  - DIRECT
+  - 手动选择
+  stash:
+    proxies:
+    - DIRECT
+    - 选择代理
+    - 手动选择
+- name: 加密货币
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Cryptocurrency_1.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: 金融服务
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/icons/Nasdaq.png
+  type: select
+  proxies:
+  - DIRECT
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 选择代理
+  - 手动选择
+- name: 苹果服务
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Apple_2.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+  stash:
+    proxies:
+    - 选择代理
+    - DIRECT
+    - 香港节点
+    - 台湾节点
+    - 新加坡节点
+    - 日本节点
+    - 美国节点
+    - 手动选择
+- name: 谷歌服务
+  icon: https://cdn.jsdelivr.net/gh/Orz-3/mini@master/Color/Google.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: 微软服务
+  icon: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/icons/Microsoft_Copilot.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+  stash:
+    proxies:
+    - 选择代理
+    - DIRECT
+    - 香港节点
+    - 台湾节点
+    - 新加坡节点
+    - 日本节点
+    - 美国节点
+    - 手动选择
+- name: Xbox
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Xbox.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: Github
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/GitHub.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: 哔哩哔哩
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/bilibili.png
+  type: select
+  proxies:
+  - DIRECT
+  - 台湾节点
+  - 香港节点
+- name: 巴哈姆特
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Bahamut.png
+  type: select
+  proxies:
+  - 台湾节点
+  - 选择代理
+  - 手动选择
+  - DIRECT
+- name: Youtube
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/YouTube.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: Twitch
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Twitch.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: Netflix
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Netflix.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: TikTok
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/TikTok.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: Spotify
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Spotify.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: Telegram
+  icon: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/icons/Telegram.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+  stash:
+    proxies:
+    - 选择代理
+    - 香港节点
+    - 台湾节点
+    - 新加坡节点
+    - 日本节点
+    - 美国节点
+    - 手动选择
+- name: Twitter
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Twitter.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: 新浪微博
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Weibo.png
+  type: select
+  proxies:
+  - DIRECT
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 选择代理
+  - 手动选择
+- name: Truth Social
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/icons/Truth_Social.png
+  type: select
+  proxies:
+  - 美国节点
+  - 选择代理
+  - 手动选择
+- name: PikPak网盘
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/icons/PikPak.png
+  type: select
+  proxies:
+  - 选择代理
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
+  - DIRECT
+- name: 搜狗输入法
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/powerfullz/override-rules@master/icons/Sougou.png
+  type: select
+  proxies:
+  - DIRECT
+  - REJECT
+- name: 广告拦截
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/AdBlack.png
+  type: select
+  proxies:
+  - REJECT
+  - REJECT-DROP
+  - DIRECT
+- name: Final
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Final.png
+  type: select
+  proxies:
+  - 选择代理
+  - DIRECT
+- name: 自动选择
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Auto.png
+  type: url-test
+  url: https://cp.cloudflare.com
+  proxies:
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 韩国节点
+  - 英国节点
+  interval: 60
+  tolerance: 20
+  stash:
+    include-all: true
+    filter: ^(?:[^c]|c[^u]|cu[^s]|cus[^t]|cust[^o]|custo[^m]).*[^A-Z-]
+    interval: 300
+    tolerance: 50
+    lazy: false
+    url: null
+    proxies: null
+- name: 故障转移
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Available_1.png
+  type: fallback
+  url: https://cp.cloudflare.com
+  proxies:
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 韩国节点
+  - 英国节点
+  interval: 60
+  tolerance: 20
+- name: 香港节点
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Hong_Kong.png
+  include-all: true
+  type: url-test
+  filter: 🇭🇰|香港|Hong Kong|\|HK\|
+  url: https://cp.cloudflare.com
+  interval: 60
+  tolerance: 20
+  stash:
+    name: 🇭🇰香港节点
+    filter: (?i)(香港|🇭🇰|\bHK\b|Hong\s?Kong)
+    interval: 300
+    tolerance: 50
+    url: null
+- name: 台湾节点
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Taiwan.png
+  include-all: true
+  type: url-test
+  filter: 🇹🇼|台湾|台灣|\|TW\|
+  url: https://cp.cloudflare.com
+  interval: 60
+  tolerance: 20
+  stash:
+    name: 🏝️台湾节点
+    filter: (?i)(台湾|臺灣|台北|🇹🇼|\bTW\b|Taiwan)
+    interval: 300
+    tolerance: 50
+    url: null
+- name: 新加坡节点
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Singapore.png
+  include-all: true
+  type: url-test
+  filter: 🇸🇬|新加坡|狮城|\|SG\|
+  url: https://cp.cloudflare.com
+  interval: 60
+  tolerance: 20
+  stash:
+    name: 🇸🇬新加坡节点
+    filter: (?i)(新加坡|狮城|獅城|🇸🇬|\bSG\b|Singapore)
+    interval: 300
+    tolerance: 50
+    url: null
+- name: 日本节点
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Japan.png
+  include-all: true
+  type: url-test
+  filter: 🇯🇵|日本|东京|東京|\|JP\|
+  url: https://cp.cloudflare.com
+  interval: 60
+  tolerance: 20
+  stash:
+    name: 🇯🇵日本节点
+    filter: (?i)(日本|东京|東京|大阪|🇯🇵|\bJP\b|Japan)
+    interval: 300
+    tolerance: 50
+    url: null
+- name: 美国节点
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/United_States.png
+  include-all: true
+  type: url-test
+  filter: 🇺🇸|🇺🇲|美国|美國|\|US\|
+  url: https://cp.cloudflare.com
+  interval: 60
+  tolerance: 20
+  stash:
+    name: 🇺🇸美国节点
+    filter: (?i)(美国|美國|洛杉矶|洛杉磯|圣何塞|聖何塞|西雅图|🇺🇸|\bUS\b|\bUSA\b|United\s?States|America)
+    interval: 300
+    tolerance: 50
+    url: null
+- name: 韩国节点
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Korea.png
+  include-all: true
+  type: url-test
+  filter: 🇰🇷|韩国|韓國|首尔|首爾|\|KR\|
+  url: https://cp.cloudflare.com
+  interval: 60
+  tolerance: 20
+  stash:
+    name: 🇰🇷韩国节点
+    filter: (?i)(韩国|韓國|首尔|首爾|🇰🇷|\bKR\b|Korea)
+    interval: 300
+    tolerance: 50
+    url: null
+- name: 英国节点
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/United_Kingdom.png
+  include-all: true
+  type: url-test
+  filter: 🇬🇧|英国|英國|伦敦|倫敦|\|UK\||\|GB\|
+  url: https://cp.cloudflare.com
+  interval: 60
+  tolerance: 20
+  stash:
+    name: 🇬🇧英国节点
+    filter: (?i)(英国|英國|伦敦|倫敦|🇬🇧|\bUK\b|\bGB\b|United\s?Kingdom|Britain)
+    interval: 300
+    tolerance: 50
+    url: null
+- name: GLOBAL
+  targets:
+  - mihomo
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Global.png
+  include-all: true
+  type: select
+  proxies:
+  - 选择代理
+  - 手动选择
+  - 静态资源
+  - AI服务
+  - Google AI
+  - 反VPN直连
+  - 学术服务
+  - 中国大陆 AI
+  - 加密货币
+  - 金融服务
+  - 苹果服务
+  - 谷歌服务
+  - 微软服务
+  - Xbox
+  - Github
+  - 哔哩哔哩
+  - 巴哈姆特
+  - Youtube
+  - Twitch
+  - Netflix
+  - TikTok
+  - Spotify
+  - Telegram
+  - Twitter
+  - 新浪微博
+  - Truth Social
+  - PikPak网盘
+  - 搜狗输入法
+  - 广告拦截
+  - Final
+  - 自动选择
+  - 故障转移
+  - 香港节点
+  - 台湾节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 韩国节点
+  - 英国节点

@@ -1,0 +1,46 @@
+- section: Google AI（Antigravity + Gemini + AI Studio 同出口）
+  items:
+  - DOMAIN,robinfrontend-pa.googleapis.com,Google AI
+  - DOMAIN,webchannel-robinfrontend-pa.googleapis.com,Google AI
+  - DOMAIN-KEYWORD,robinfrontend,Google AI
+  - DOMAIN-SUFFIX,gemini.google.com,Google AI
+  - DOMAIN-SUFFIX,gemini.google,Google AI
+  - DOMAIN,assistantfrontend-pa.googleapis.com,Google AI
+  - DOMAIN,proactivebackend-pa.googleapis.com,Google AI
+  - DOMAIN,aisandbox-pa.googleapis.com,Google AI
+  - DOMAIN,geller-pa.googleapis.com,Google AI
+  - DOMAIN,notifications-pa.googleapis.com,Google AI
+  - DOMAIN,firebaseinstallations.googleapis.com,Google AI
+  - DOMAIN-SUFFIX,app-measurement.com,Google AI
+  - DOMAIN,signaler-pa.googleapis.com,Google AI
+  - DOMAIN,update.googleapis.com,Google AI
+  - DOMAIN-SUFFIX,pa.googleapis.com,Google AI
+  - DOMAIN-KEYWORD,-pa.googleapis.com,Google AI
+  - DOMAIN-SUFFIX,googleusercontent.com,Google AI
+  - DOMAIN-SUFFIX,gvt1.com,Google AI
+  - DOMAIN-SUFFIX,antigravity.google,Google AI
+  - DOMAIN-SUFFIX,antigravity.google.com,Google AI
+  - DOMAIN,accounts.google.com,Google AI
+  - DOMAIN,oauth2.googleapis.com,Google AI
+  - DOMAIN,cloudcode-pa.googleapis.com,Google AI
+  - DOMAIN,daily-cloudcode-pa.googleapis.com,Google AI
+  - DOMAIN,aicode.googleapis.com,Google AI
+  - DOMAIN,businessaicode.googleapis.com,Google AI
+  - DOMAIN,generativelanguage.googleapis.com,Google AI
+  - DOMAIN,cloudaicompanion.googleapis.com,Google AI
+  - DOMAIN,aiplatform.googleapis.com,Google AI
+  - DOMAIN,sandbox.googleapis.com,Google AI
+  - DOMAIN,www.googleapis.com,Google AI
+  - DOMAIN,play.googleapis.com,Google AI
+  - DOMAIN,storage.googleapis.com,Google AI
+  - DOMAIN-SUFFIX,antigravity-cli-auto-updater-974169037036.us-central1.run.app,Google AI
+  - DOMAIN-SUFFIX,aistudio.google.com,Google AI
+  - DOMAIN-KEYWORD,alkalimakersuite,Google AI
+  - DOMAIN,waa-pa.clients6.google.com,Google AI
+  - DOMAIN-SUFFIX,ipwho.is,Google AI
+  - DOMAIN-SUFFIX,api.ip.sb,Google AI
+  - DOMAIN-SUFFIX,ipinfo.io,Google AI
+  - DOMAIN-SUFFIX,ipapi.co,Google AI
+  - rule: GEOSITE,google-gemini,Google AI
+    targets:
+    - mihomo

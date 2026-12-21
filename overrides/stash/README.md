@@ -11,7 +11,7 @@
 3. **统一策略组命名与 Stash 兼容规则集**：
    - 通用出口：`通用节点`（select，可选 `自动选择` / `手动选择` / 各地区组）、`自动选择`（url-test）、`手动选择`；
    - 地区组：`🇭🇰香港节点`、`🏝️台湾节点`、`🇯🇵日本节点`、`🇸🇬新加坡节点`、`🇺🇸美国节点`、`🇰🇷韩国节点`、`🇬🇧英国节点`；
-   - 特殊策略组：对齐 `config/shared-rules.yaml` 体系，包含 `Google AI`（不含香港，默认美国）、`反VPN直连`（签证预约 / 移民政务 / 强风控站点，默认 `DIRECT`）、`学术服务`（学术出版 / 文献库，默认走 `通用节点`，可整体切 `DIRECT`）、`AI服务`、`中国大陆 AI`、`静态资源`、`苹果服务`、`谷歌服务`、`微软服务`、`Github`、`哔哩哔哩`、`巴哈姆特`、`Youtube`、`Netflix`、`TikTok`、`Telegram`、`Twitter`、`广告拦截`；将 Mihomo 专用的 `GEOSITE` 与 `.mrs` 替换为显式规则及 Stash 兼容的 `text` `rule-providers`；
+   - 特殊策略组：对齐 `deployment/metacubexd/shared-rules.yaml` 体系，包含 `Google AI`（不含香港，默认美国）、`反VPN直连`（签证预约 / 移民政务 / 强风控站点，默认 `DIRECT`）、`学术服务`（学术出版 / 文献库，默认走 `通用节点`，可整体切 `DIRECT`）、`AI服务`、`中国大陆 AI`、`静态资源`、`苹果服务`、`谷歌服务`、`微软服务`、`Github`、`哔哩哔哩`、`巴哈姆特`、`Youtube`、`Netflix`、`TikTok`、`Telegram`、`Twitter`、`广告拦截`；将 Mihomo 专用的 `GEOSITE` 与 `.mrs` 替换为显式规则及 Stash 兼容的 `text`/`yaml` `rule-providers`；
    - 自建节点统一用 `custom-` 前缀，自动被 `自动选择` / `手动选择` 等动态组排除，避免链式代理或控制面拨号回环。
 4. **凭据不入库**：含真实密码、中转 IP 或 Tailscale `auth-key` 的覆写只提交脱敏模板（`*.example.stoverride`），本地真实文件由 `.gitignore` 排除。
 
@@ -44,14 +44,14 @@
 2. **复制并按需填写覆写**
    ```bash
    STASH_OV="$HOME/Library/Mobile Documents/iCloud~ws~stash~icloud/Documents/override"
-   cp stash/overrides/General.stoverride "$STASH_OV/"
+   cp overrides/stash/overrides/General.stoverride "$STASH_OV/"
 
    # 按设备分别复制模板并填入各自的 Tailscale auth-key（一次性 key 不可跨设备复用）：
-   cp stash/overrides/Tailscale-MacOS.example.stoverride "$STASH_OV/Tailscale-MacOS.stoverride"
-   cp stash/overrides/Tailscale-iOS.example.stoverride "$STASH_OV/Tailscale-iOS.stoverride"
+   cp overrides/stash/overrides/Tailscale-MacOS.example.stoverride "$STASH_OV/Tailscale-MacOS.stoverride"
+   cp overrides/stash/overrides/Tailscale-iOS.example.stoverride "$STASH_OV/Tailscale-iOS.stoverride"
 
    # 如需 Claude 专属出口，复制模板后填入真实凭据：
-   cp stash/overrides/ClaudeCode.example.stoverride "$STASH_OV/ClaudeCode.stoverride"
+   cp overrides/stash/overrides/ClaudeCode.example.stoverride "$STASH_OV/ClaudeCode.stoverride"
    ```
    - 建议将含 `auth-key` 的文件设为 `chmod 600`；设备注册成功后，若创建 key 时勾选了 **Reusable**，建议在 Tailscale 后台吊销该 key。
    - **注册成功后不要改代理名**（`custom-ts-macos` / `custom-ts-iphone`）：Stash 按代理名持久化设备身份，改名会重新注册成一台新设备。
@@ -113,7 +113,7 @@
 
 ## 与 Mihomo 规则保持一致
 
-`General.stoverride`（Stash）、`config/shared-rules.yaml`（Mihomo / MetaCubeXD）与 `clash-verge-rev/global-override.js`（Clash Verge Rev）均由统一规则源文件 [`config/rules-source.yaml`](../config/rules-source.yaml) 通过 [`scripts/build-rules.py`](../scripts/build-rules.py) 编译生成。`Google AI` 已在三端统一同名；仅保留必要的端侧差异映射（如 `通用节点` ⇄ `选择代理`、地区组 emoji 前缀、Stash 跳过 `GEOSITE` 与 `.mrs`）。修改规则时请编辑 `config/rules-source.yaml` 后执行 `python3 scripts/build-rules.py`。
+`General.stoverride`（Stash）、`deployment/metacubexd/shared-rules.yaml`（Mihomo / MetaCubeXD）与 `overrides/clash-verge-rev/global-override.js`（Clash Verge Rev）均由 [`config/base.yaml`](../../config/base.yaml) 与 [`config/rules/*.yaml`](../../config/rules/) 通过 [`scripts/build-rules.py`](../../scripts/build-rules.py) 编译生成。`Google AI` 已在三端统一同名；仅保留必要的端侧差异映射（如 `通用节点` ⇄ `选择代理`、地区组 emoji 前缀、Stash 跳过 `GEOSITE` 与 `.mrs`）。修改规则时请编辑对应功能文件后执行 `python3 scripts/build-rules.py`。
 
 ## 本地校验
 
@@ -121,7 +121,7 @@
 
 ```bash
 ruby -ryaml -e '
-  c = YAML.load_file("stash/overrides/General.stoverride")
+  c = YAML.load_file("overrides/stash/overrides/General.stoverride")
   groups = c["proxy-groups"].map { |g| g["name"] }
   providers = (c["rule-providers"] || {}).keys
   builtins = %w[DIRECT REJECT REJECT-DROP]
