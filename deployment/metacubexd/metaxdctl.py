@@ -200,12 +200,15 @@ def check_shared(shared) -> None:
 # --------------------------------------------------------------------------- install
 
 def write(path: Path, content: str, mode: int = 0o600) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode), 'w') as handle:
-        handle.write(content)
+    metaxd.atomic_write(path, content, mode)
 
 
 def install(args) -> None:
+    with metaxd.config_lock():
+        _install(args)
+
+
+def _install(args) -> None:
     if (metaxd.ROOT / 'runtime.env').exists() and not args.force:
         raise SystemExit(f'{metaxd.ROOT} 已存在；要重装请加 --force')
     metaxd.DATA.mkdir(parents=True, exist_ok=True)
@@ -335,7 +338,10 @@ def write_state_file(airport: str, merge_id: str, repo: str) -> None:
     path = metaxd.ROOT / 'deployment.json'
     state = json.loads(path.read_text()) if path.exists() else {}
     state.update({'airport': airport, 'merge_id': merge_id, 'repo': repo})
-    path.write_text(json.dumps(state, ensure_ascii=False, indent=2) + '\n')
+    metaxd.atomic_write(
+        path,
+        json.dumps(state, ensure_ascii=False, indent=2) + '\n',
+    )
 
 
 UNIT_DIR = Path(os.environ.get('METAXD_UNIT_DIR', '/etc/systemd/system'))
@@ -368,63 +374,82 @@ def sync(args) -> None:
     shared, commit = fetch_shared(repo)
     expected_merge = desired_merge(shared)
 
-    current = metaxd.load_yaml(metaxd.read_merge())
-    running = metaxd.running_config()
-    prev_active = metaxd.active_profile()
+    with metaxd.config_lock():
+        current = metaxd.load_yaml(metaxd.read_merge())
+        running = metaxd.running_config()
+        prev_active = metaxd.active_profile()
 
-    if all(
-        current.get(key) == shared[key] and running.get(key) == shared[key]
-        for key in metaxd.MERGE_KEYS
-    ):
-        metaxd.verify(shared, traffic=False)
-        log(f'GitHub {commit}：覆写与生产一致，无需写入')
-        return
+        if all(
+            current.get(key) == shared[key] and running.get(key) == shared[key]
+            for key in metaxd.MERGE_KEYS
+        ):
+            metaxd.verify(shared, traffic=False)
+            log(f'GitHub {commit}：覆写与生产一致，无需写入')
+            return
 
-    candidate = running | expected_merge
-    metaxd.validate(candidate)
+        candidate = running | expected_merge
+        metaxd.validate(candidate)
 
-    snapshot_path = metaxd.ROOT / 'merge-before-last-sync.yaml'
-    write(snapshot_path, metaxd.read_merge())
-    selection = metaxd.snapshot()
+        snapshot_path = metaxd.ROOT / 'merge-before-last-sync.yaml'
+        write(snapshot_path, metaxd.read_merge())
+        selection = metaxd.snapshot()
+        merge_written = False
 
-    try:
-        metaxd.write_merge(expected_merge)
-        if metaxd.active_profile()['id'] != prev_active['id']:
-            raise RuntimeError('写入期间激活配置发生变化')
-        metaxd.activate(prev_active['id'])
-        applied = metaxd.running_config()
-        for key in metaxd.MERGE_KEYS:
-            if applied.get(key) != shared[key]:
-                raise RuntimeError(f'重新激活后 {key} 与期望不一致')
-        metaxd.all_outbound_nodes(applied)
-        summary = metaxd.verify(shared, traffic=not args.skip_traffic)
-        metaxd.restore(selection)
-    except Exception:
-        _rollback(snapshot_path, running, prev_active['id'])
-        raise
+        try:
+            metaxd.write_merge(expected_merge)
+            merge_written = True
+            if metaxd.active_profile()['id'] != prev_active['id']:
+                raise RuntimeError('写入期间激活配置发生变化')
+            metaxd.activate(prev_active['id'])
+            applied = metaxd.running_config()
+            for key in metaxd.MERGE_KEYS:
+                if applied.get(key) != shared[key]:
+                    raise RuntimeError(f'重新激活后 {key} 与期望不一致')
+            metaxd.all_outbound_nodes(applied)
+            summary = metaxd.verify(shared, traffic=False)
+            metaxd.restore(selection)
+        except Exception as error:
+            log(f'同步失败：{error}')
+            if merge_written:
+                try:
+                    _rollback(snapshot_path, prev_active['id'])
+                except Exception as rollback_error:
+                    log(f'回滚失败：{rollback_error}')
+            raise
 
-    metaxd.save_state(metaxd.snapshot())
+        metaxd.save_state(metaxd.snapshot())
+
+    if not args.skip_traffic:
+        try:
+            summary['traffic'] = metaxd.verify_traffic()
+        except Exception as error:
+            summary['traffic_warning'] = str(error)
+            log(f'警告：配置已生效，但出口探测失败：{error}')
+
     log(json.dumps(summary | {'github': commit}, ensure_ascii=False, indent=2))
 
 
-def _rollback(snapshot_path: Path, running: dict, prev_active_id: str | None = None) -> None:
+def _rollback(snapshot_path: Path, prev_active_id: str | None = None) -> None:
     if not snapshot_path.exists():
         return
     log('同步失败，回滚到上一份 Merge')
-    metaxd.write_merge(metaxd.load_yaml(snapshot_path.read_text()))
+    snapshot = metaxd.load_yaml(snapshot_path.read_text())
+    metaxd.write_merge(snapshot)
     target_id = prev_active_id or metaxd.active_profile()['id']
     metaxd.activate(target_id)
-    metaxd.verify(running, traffic=False)
+    metaxd.verify(snapshot, traffic=False)
 
 
 def rollback(args) -> None:
     snapshot = metaxd.ROOT / 'merge-before-last-sync.yaml'
     if not snapshot.exists():
         raise SystemExit('没有可回滚的快照')
-    metaxd.write_merge(metaxd.load_yaml(snapshot.read_text()))
-    metaxd.activate(metaxd.active_profile()['id'])
-    log(json.dumps(metaxd.verify(metaxd.running_config(), traffic=not args.skip_traffic),
-                   ensure_ascii=False, indent=2))
+    with metaxd.config_lock():
+        restored = metaxd.load_yaml(snapshot.read_text())
+        metaxd.write_merge(restored)
+        metaxd.activate(metaxd.active_profile()['id'])
+        summary = metaxd.verify(restored, traffic=not args.skip_traffic)
+    log(json.dumps(summary, ensure_ascii=False, indent=2))
 
 
 # --------------------------------------------------------------------------- status
@@ -664,6 +689,11 @@ def optional_core_version() -> str | None:
 
 
 def update(args) -> None:
+    with metaxd.config_lock():
+        _update(args)
+
+
+def _update(args) -> None:
     if shutil.which('docker') is None:
         raise RuntimeError('缺少 docker')
     pull_image(IMAGE)

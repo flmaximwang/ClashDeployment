@@ -11,12 +11,15 @@
 """
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.parse
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
@@ -35,8 +38,11 @@ DNS_PORT = int(os.environ.get('METAXD_DNS_PORT', '1053'))
 
 # Merge 只负责这三段，其余运行时设置留在 merge-base.yaml，节点与选择留在各机器。
 MERGE_KEYS = ('rules', 'rule-providers', 'proxy-groups')
+CONFIG_LOCK_NAME = 'config.lock'
+LOCK_TIMEOUT = 300
 
 OPENER = build_opener(ProxyHandler({}))
+_LOCK_STATE = threading.local()
 
 
 class MihomoLoader(yaml.SafeLoader):
@@ -59,6 +65,75 @@ def load_file(path):
 
 def dump_yaml(document) -> str:
     return yaml.safe_dump(document, allow_unicode=True, sort_keys=False, width=4096)
+
+
+@contextmanager
+def config_lock(timeout: int = LOCK_TIMEOUT, path: Path | None = None):
+    """跨进程串行化配置写入；同一线程内可重入。"""
+    lock_path = (Path(path) if path is not None else ROOT / CONFIG_LOCK_NAME).resolve()
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    held = getattr(_LOCK_STATE, 'held', None)
+    if held is None:
+        held = {}
+        _LOCK_STATE.held = held
+    if lock_path in held:
+        held[lock_path] += 1
+        try:
+            yield
+        finally:
+            if held[lock_path] <= 1:
+                held.pop(lock_path, None)
+            else:
+                held[lock_path] -= 1
+        return
+
+    fd = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        os.fchmod(fd, 0o600)
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise RuntimeError(
+                        f'等待配置锁 {lock_path} 超时（{timeout}s）'
+                    ) from None
+                time.sleep(0.1)
+        held[lock_path] = 1
+        try:
+            yield
+        finally:
+            held.pop(lock_path, None)
+            fcntl.flock(fd, fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
+
+
+def atomic_write(path, content: str, mode: int = 0o600) -> None:
+    """临时文件 + fsync + os.replace，避免读者看到半写文件。"""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f'.{path.name}.', suffix='.tmp', dir=str(path.parent)
+    )
+    try:
+        os.fchmod(fd, mode)
+        handle = os.fdopen(fd, 'w', encoding='utf-8')
+        fd = -1
+        with handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+    finally:
+        if fd >= 0:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        Path(tmp_name).unlink(missing_ok=True)
 
 
 def runtime_env() -> dict:
@@ -229,7 +304,7 @@ def validate(candidate: dict) -> None:
         (DATA / name).unlink(missing_ok=True)
     if result.returncode:
         diagnostic = (result.stdout + result.stderr).strip().splitlines()[-3:]
-        (ROOT / 'validation-error.log').write_text('\n'.join(diagnostic) + '\n')
+        atomic_write(ROOT / 'validation-error.log', '\n'.join(diagnostic) + '\n')
         raise RuntimeError('mihomo 拒绝了候选配置：\n' + '\n'.join(diagnostic))
 
 
@@ -322,18 +397,26 @@ def verify(candidate: dict, traffic=True) -> dict:
     summary['dns'] = dns
 
     if traffic:
-        summary['traffic'] = {}
-        # 只挑稳定返回固定码的端点：google 系根路径会随节点出口给 404/000，不具诊断价值。
-        for url, expected in (
-            ('https://discord.com/api/v10/gateway', {'200'}),
-            ('https://github.com/', {'200'}),
-            ('https://www.gstatic.com/generate_204', {'204'}),
-        ):
-            status = wait_for(
-                lambda: _probe(url, expected), f'出口探测失败：{url}', timeout=20,
-            )
-            summary['traffic'][url] = status
+        summary['traffic'] = verify_traffic()
     return summary
+
+
+def verify_traffic() -> dict:
+    """只做真实出口探测，与配置结构校验解耦。"""
+    traffic = {}
+    # 只挑稳定返回固定码的端点：google 系根路径会随节点出口给 404/000，不具诊断价值。
+    for url, expected in (
+        ('https://discord.com/api/v10/gateway', {'200'}),
+        ('https://github.com/', {'200'}),
+        ('https://www.gstatic.com/generate_204', {'204'}),
+    ):
+        status = wait_for(
+            lambda url=url, expected=expected: _probe(url, expected),
+            f'出口探测失败：{url}',
+            timeout=20,
+        )
+        traffic[url] = status
+    return traffic
 
 
 def _probe(url, expected):
@@ -376,7 +459,10 @@ def select_group_names(config: dict) -> list:
 
 
 def save_state(selection: dict, name='selections.json') -> None:
-    (ROOT / name).write_text(json.dumps(selection, ensure_ascii=False, indent=2) + '\n')
+    atomic_write(
+        ROOT / name,
+        json.dumps(selection, ensure_ascii=False, indent=2) + '\n',
+    )
 
 
 def load_state(name='selections.json') -> dict:

@@ -16,6 +16,7 @@ merge-base.yaml 与 active.yaml 的 hosts 段兜底，校验后热重载。
 from __future__ import annotations
 
 import json
+import os
 import re
 import socket
 import subprocess
@@ -25,7 +26,13 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-ROOT = Path('/opt/metacubexd-prod')
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+import metaxd
+
+ROOT = Path(os.environ.get('METAXD_ROOT', '/opt/metacubexd-prod'))
 DATA = ROOT / 'data'
 BASE = ROOT / 'config' / 'merge-base.yaml'
 ACTIVE = DATA / 'active.yaml'
@@ -159,10 +166,10 @@ def apply_block(path: Path, ip: str) -> bool:
         block = f'{BEGIN}\nhosts:\n  "{HOST}": {ip}\n{END}\n'
         text = text[:anchor.start()] + block + text[anchor.start():]
     if text != original:
+        mode = path.stat().st_mode & 0o777
         backup = path.with_name(path.name + '.bak-' + time.strftime('%Y%m%d-%H%M%S'))
-        backup.write_text(original, encoding='utf-8')
-        backup.chmod(0o600)
-        path.write_text(text, encoding='utf-8')
+        metaxd.atomic_write(backup, original, 0o600)
+        metaxd.atomic_write(path, text, mode)
         return True
     return False
 
@@ -226,49 +233,97 @@ def reload_runtime() -> None:
     _mihomo_api('/configs', method='PUT', payload={'path': '/data/active.yaml', 'force': True}, timeout=30)
 
 
-def switch_to(ip: str) -> int:
-    backups = {path: path.read_text(encoding='utf-8') for path in (BASE, ACTIVE)}
-    try:
-        apply_block(BASE, ip)
-        apply_block(ACTIVE, ip)
-        validate(ACTIVE)
-        reload_runtime()
-        time.sleep(2)
-        ensure_non_direct()
-        if not proxy_ok():
-            raise RuntimeError('重载后代理仍不通')
-    except Exception as error:  # noqa: BLE001
-        for path, text in backups.items():
-            path.write_text(text, encoding='utf-8')
+def restore_if_unchanged(backups: dict[Path, str], written: dict[Path, str]) -> set[Path]:
+    """只回滚仍等于本次写入内容的文件，避免覆盖并发流程的合法修改。"""
+    restored: set[Path] = set()
+    for path, original in backups.items():
+        if path not in written:
+            continue
         try:
+            current = path.read_text(encoding='utf-8')
+        except OSError as error:
+            log(f'回滚前读取 {path} 失败，跳过：{error}')
+            continue
+        if current != written.get(path):
+            log(f'{path} 在本次写入后已被其他流程修改，放弃整份回写')
+            continue
+        mode = path.stat().st_mode & 0o777
+        metaxd.atomic_write(path, original, mode)
+        restored.add(path)
+    return restored
+
+
+def apply_hosts(ip: str) -> int:
+    """在配置锁内原子写入 hosts、校验并重载；失败时只回滚本次改动。"""
+    with metaxd.config_lock(path=ROOT / metaxd.CONFIG_LOCK_NAME):
+        backups = {path: path.read_text(encoding='utf-8') for path in (BASE, ACTIVE)}
+        written: dict[Path, str] = {}
+        try:
+            base_changed = apply_block(BASE, ip)
+            if base_changed:
+                written[BASE] = BASE.read_text(encoding='utf-8')
+            active_changed = apply_block(ACTIVE, ip)
+            if active_changed:
+                written[ACTIVE] = ACTIVE.read_text(encoding='utf-8')
+            if not active_changed:
+                if base_changed:
+                    log(f'merge-base 已补写 hosts {ip}')
+                return 0
+            validate(ACTIVE)
             reload_runtime()
-        except Exception:  # noqa: BLE001
-            pass
-        log(f'切换到 {ip} 失败已回滚：{error}')
-        return 1
-    log(f'已切换到 {ip}，代理恢复')
-    return 0
+            time.sleep(2)
+        except Exception as error:  # noqa: BLE001
+            restored = restore_if_unchanged(backups, written)
+            if ACTIVE in restored:
+                try:
+                    reload_runtime()
+                except Exception as reload_error:  # noqa: BLE001
+                    log(f'回滚后重载失败：{reload_error}')
+            log(f'hosts 写入 {ip} 失败已回滚：{error}')
+            return 1
+        log(f'已写入 hosts {ip} 并重载')
+        return 0
+
+
+def switch_to(ip: str) -> int:
+    with metaxd.config_lock(path=ROOT / metaxd.CONFIG_LOCK_NAME):
+        backups = {path: path.read_text(encoding='utf-8') for path in (BASE, ACTIVE)}
+        written: dict[Path, str] = {}
+        try:
+            if apply_block(BASE, ip):
+                written[BASE] = BASE.read_text(encoding='utf-8')
+            if apply_block(ACTIVE, ip):
+                written[ACTIVE] = ACTIVE.read_text(encoding='utf-8')
+            validate(ACTIVE)
+            reload_runtime()
+            time.sleep(2)
+            ensure_non_direct()
+            if not proxy_ok():
+                raise RuntimeError('重载后代理仍不通')
+        except Exception as error:  # noqa: BLE001
+            restored = restore_if_unchanged(backups, written)
+            if ACTIVE in restored:
+                try:
+                    reload_runtime()
+                except Exception as reload_error:  # noqa: BLE001
+                    log(f'回滚后重载失败：{reload_error}')
+            log(f'切换到 {ip} 失败已回滚：{error}')
+            return 1
+        log(f'已切换到 {ip}，代理恢复')
+        return 0
 
 
 def main() -> int:
-    pinned = pinned_ip()
-    if ensure_non_direct():
-        time.sleep(1)
-    if proxy_ok() and pinned:
-        base_changed = apply_block(BASE, pinned)
-        active_backup = ACTIVE.read_text(encoding='utf-8')
-        if apply_block(ACTIVE, pinned):
-            try:
-                validate(ACTIVE)
-                reload_runtime()
-            except Exception as error:  # noqa: BLE001
-                ACTIVE.write_text(active_backup, encoding='utf-8')
-                log(f'补写 hosts {pinned} 校验失败已回滚：{error}')
+    with metaxd.config_lock():
+        pinned = pinned_ip()
+        if ensure_non_direct():
+            time.sleep(1)
+        healthy = proxy_ok()
+
+    if healthy and pinned:
+        with metaxd.config_lock():
+            if apply_hosts(pinned):
                 return 1
-            log(f'代理健康，补写 hosts {pinned} 并重载')
-        elif base_changed:
-            log(f'代理健康，merge-base 已补写 hosts {pinned}')
-        else:
             now, _ = selector_info()
             log(f'代理健康（{SELECTOR_GROUP}={now}），hosts {pinned} 在位')
         return 0
@@ -283,7 +338,8 @@ def main() -> int:
     if not chosen:
         log('没有可用入口 IP（可能是机场整段故障），保持现状')
         return 1
-    return switch_to(chosen)
+    with metaxd.config_lock():
+        return switch_to(chosen)
 
 
 if __name__ == '__main__':
