@@ -93,7 +93,7 @@ curl -X PUT http://127.0.0.1:9090/providers/proxies/<name> \
 
 因为 `shared-rules.yaml` 使用 `include-all: true` 而不硬编码任何 provider 名字，你可以直接在 MetaCubeXD 面板的「配置文件」页创建任意多个基础配置（参考 `deployment/metacubexd/providers.example.yaml`）：
 
-- `机场订阅池 1`：包含 `renzhe` + `mojie` 两个 `proxy-providers`（地区组自动混合测速）
+- `机场订阅池 1`：包含 `renzhe` + `mojie` 两个 `proxy-providers`（地区组默认混合测速，也可手动固定节点）
 - `机场订阅池 2`：只放单个机场，或另一组多机场组合
 - 或者直接添加一条普通远程订阅链接
 
@@ -131,7 +131,7 @@ install 做的事，按顺序：
 5. `mihomo -t` 校验候选配置。容器还没起时用宿主机二进制的 `-d data` 就地校验（所以 geo 数据必须一起拷）。
 6. 起容器，等 control API 返回 200（新实例的 profile 列表就是空数组，不能拿真值判断）。
 7. 写入 Merge 与基础配置，激活基础配置，等 provider 拉到节点。
-8. 跑完整验收（见下），把当前 40 条策略组选择存进 `state.json`，写 `deployment.json`。
+8. 跑完整验收（见下），把当前手动选择存进 `selections.json`，写 `deployment.json`。
 9. 装 `metacubexd-rules-sync.timer`，每小时同步一次。
 
 ## 同步：只收敛，不打补丁
@@ -140,7 +140,7 @@ install 做的事，按顺序：
 
 1. 取 GitHub main 的 SHA，按 SHA 读文件（避免读到新旧混杂的半套内容），跑 `check_shared`。
 2. 比对 Merge、运行配置、GitHub 三者在这三个键上是否一致。一致就只做不花流量的验收，打印「无需写入」返回。
-3. 不一致才往下走：`mihomo -t` 校验完整候选 → 把当前 Merge 存成 `merge-before-last-sync.yaml` → 记下全部策略组选择 → 写 Merge → 确认激活配置没被别人改过 → 重新激活 → 回读三个键 → 拉节点 → 完整验收 → 恢复选择。
+3. 不一致才往下走：`mihomo -t` 校验完整候选 → 把当前 Merge 存成 `merge-before-last-sync.yaml` → 记下手动选择 → 写 Merge → 确认激活配置没被别人改过 → 重新激活 → 回读三个键 → 拉节点 → 完整验收 → 恢复手动选择。
 4. 任一步抛出异常，回滚到 `merge-before-last-sync.yaml` 并重新激活，然后才把错误抛出去。
 
 即：**规则是仓库的唯一真相，本机的节点与选择不被覆盖。**
@@ -173,8 +173,8 @@ sudo python3 deployment/metacubexd/metaxdctl.py update
 
 - Merge 与运行配置的三个键逐段相等。
 - 当前激活的订阅池至少提供一个可用的 `proxy-providers` 或内联 `proxies`。
-- 每个地区组的成员都是当前激活订阅池节点并集的子集。
-- 地区组类型是 `URLTest`。
+- 每个地区组的成员都是当前激活订阅池节点并集或显式子组的子集。
+- 地区组是 `select`，其自动子组是 `URLTest`。
 - 规则条数与规则集数量对得上。
 - DNS 同时响应 TCP 与 UDP。
 - 经代理口探测三个出口：Discord gateway、GitHub、gstatic 204。

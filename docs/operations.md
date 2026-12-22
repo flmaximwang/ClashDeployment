@@ -78,7 +78,7 @@ sudo python3 /opt/metacubexd-prod/scripts/metaxdctl.py install --force \
 
 - 旧机场的基础配置会被 `save_profile` 覆盖同名项；名字不同则会留下一个孤儿 profile，可以在面板里删。
 - 节点选择会尝试恢复，能匹配上的保留，匹配不上的回默认。
-- 地区组会自动按新机场的节点名重新筛（`use: [active]` + `filter`，不需要改规则）。
+- 地区组会自动按新机场的节点名重新筛（`include-all: true` + `filter`，不需要改规则）；自动子组和手动候选同步更新。
 
 ## 故障处理
 
@@ -177,7 +177,7 @@ sudo systemctl start node-dns-fix.service     # 让探测立刻重跑一次
 
 1. `status --verify` 全绿。
 2. 故意在仓库里加一条错规则，推上去，确认定时器把错误拦住且生产没变（这是验证闸门真的在工作）。
-3. 面板里切一个地区组的节点，手动 `sync` 一次，确认选择被保留。
+3. 面板里把地区组切到“自动”或某个具体节点，手动 `sync` 一次，确认选择被保留。
 4. 重启容器（`docker restart metacubexd-prod`），确认节点与选择都回来了。
 
 ## 历史工具

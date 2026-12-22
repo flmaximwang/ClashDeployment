@@ -6,7 +6,10 @@ from pathlib import Path
 import yaml
 
 ALL_TARGETS = ('mihomo', 'stash')
-GROUP_KEY_ORDER = ('name', 'icon', 'include-all', 'type', 'filter', 'url', 'proxies', 'interval', 'tolerance', 'lazy')
+GROUP_KEY_ORDER = (
+    'name', 'icon', 'hidden', 'include-all', 'type', 'filter', 'url',
+    'proxies', 'interval', 'tolerance', 'lazy',
+)
 
 
 class MihomoLoader(yaml.SafeLoader):

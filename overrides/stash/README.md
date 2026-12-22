@@ -7,10 +7,10 @@
 与服务端方案类似，这套覆写解决「换机场不想重写规则」的问题，遵循四条约定：
 
 1. **订阅无关**：不引用任何机场自带策略组名，全部策略组通过 `include-all: true` + `filter` 按节点名地区关键字现场生成。
-2. **完全接管机场策略与规则**：`General.stoverride`（v3.3.0）使用 `proxy-groups: #!replace` 与 `rules: #!replace` 清除订阅自带的策略组与规则，并以 `MATCH,通用节点` 兜底；因此多覆写同时启用时，**`General.stoverride` 必须排在列表首位**，让后续覆写（如 `Tailscale-*`、`ClaudeCode`）在其基础上叠加节点与前插规则。
+2. **完全接管机场策略与规则**：`General.stoverride`（v3.4.0）使用 `proxy-groups: #!replace` 与 `rules: #!replace` 清除订阅自带的策略组与规则，并以 `MATCH,通用节点` 兜底；因此多覆写同时启用时，**`General.stoverride` 必须排在列表首位**，让后续覆写（如 `Tailscale-*`、`ClaudeCode`）在其基础上叠加节点与前插规则。
 3. **统一策略组命名与 Stash 兼容规则集**：
    - 通用出口：`通用节点`（select，可选 `自动选择` / `手动选择` / 各地区组）、`自动选择`（url-test）、`手动选择`；
-   - 地区组：`🇭🇰香港节点`、`🏝️台湾节点`、`🇯🇵日本节点`、`🇸🇬新加坡节点`、`🇺🇸美国节点`、`🇰🇷韩国节点`、`🇬🇧英国节点`；
+   - 地区组：`🇭🇰香港节点`、`🏝️台湾节点`、`🇯🇵日本节点`、`🇸🇬新加坡节点`、`🇺🇸美国节点`、`🇰🇷韩国节点`、`🇬🇧英国节点`（`select`，可切到隐藏的 `*-自动` 测速子组或手动节点）；
    - 特殊策略组：对齐 `deployment/metacubexd/shared-rules.yaml` 体系，包含 `Google AI`（不含香港，默认美国）、`反VPN直连`（签证预约 / 移民政务 / 强风控站点，默认 `DIRECT`）、`学术服务`（学术出版 / 文献库，默认走 `通用节点`，可整体切 `DIRECT`）、`AI服务`、`中国大陆 AI`、`静态资源`、`苹果服务`、`谷歌服务`、`微软服务`、`Github`、`哔哩哔哩`、`巴哈姆特`、`Youtube`、`Netflix`、`TikTok`、`Telegram`、`Twitter`、`广告拦截`；将 Mihomo 专用的 `GEOSITE` 与 `.mrs` 替换为显式规则及 Stash 兼容的 `text`/`yaml` `rule-providers`；
    - 自建节点统一用 `custom-` 前缀，自动被 `自动选择` / `手动选择` 等动态组排除，避免链式代理或控制面拨号回环。
 4. **凭据不入库**：含真实密码、中转 IP 或 Tailscale `auth-key` 的覆写只提交脱敏模板（`*.example.stoverride`），本地真实文件由 `.gitignore` 排除。
@@ -72,7 +72,7 @@
    - 关闭再重新打开一次 Stash **增强模式（TUN）**，使系统重新下发 `utun` 路由表。
 
 5. **验收**
-   - **策略组**：在 Stash 策略页确认仅显示 28 个自管策略组、无机场残留组，`Google AI` 默认选中 `🇺🇸美国节点`，`反VPN直连` 默认选中 `DIRECT`，`学术服务` 默认选中 `通用节点`。
+   - **策略组**：在 Stash 策略页确认仅显示 28 个可见自管策略组（另有 7 个隐藏自动子组）、无机场残留组，`Google AI` 默认选中 `🇺🇸美国节点`，`反VPN直连` 默认选中 `DIRECT`，`学术服务` 默认选中 `通用节点`。
    - **Tailscale 裸 IP 与 MagicDNS**（macOS 终端）：
      ```bash
      # 应看到 interface: utun*（而非物理网卡 en*）

@@ -6,8 +6,8 @@ name: 通用分流
 desc: |-
   适用于 Mihomo / MetaCubeXD / Clash Verge Rev / Stash 等客户端的代理规则, 使用时完全覆盖机场原始规则, 确保跨机场使用的一致性.
 author: flmaximwang@icloud.com
-date: '2026-12-20'
-version: 3.3.0
+date: '2026-12-22'
+version: 3.4.0
 
 rule-providers:
   StaticResources:
@@ -77,48 +77,97 @@ proxy-groups: #!replace
   interval: 300
   tolerance: 50
   lazy: false
-- name: 🇭🇰香港节点
+- name: 🇭🇰香港节点-自动
+  hidden: true
   include-all: true
   type: url-test
   filter: (?i)(香港|🇭🇰|\bHK\b|Hong\s?Kong)
   interval: 300
   tolerance: 50
-- name: 🏝️台湾节点
+- name: 🇭🇰香港节点
+  include-all: true
+  type: select
+  filter: (?i)(香港|🇭🇰|\bHK\b|Hong\s?Kong)
+  proxies:
+  - 🇭🇰香港节点-自动
+- name: 🏝️台湾节点-自动
+  hidden: true
   include-all: true
   type: url-test
   filter: (?i)(台湾|臺灣|台北|🇹🇼|\bTW\b|Taiwan)
   interval: 300
   tolerance: 50
-- name: 🇯🇵日本节点
+- name: 🏝️台湾节点
+  include-all: true
+  type: select
+  filter: (?i)(台湾|臺灣|台北|🇹🇼|\bTW\b|Taiwan)
+  proxies:
+  - 🏝️台湾节点-自动
+- name: 🇯🇵日本节点-自动
+  hidden: true
   include-all: true
   type: url-test
   filter: (?i)(日本|东京|東京|大阪|🇯🇵|\bJP\b|Japan)
   interval: 300
   tolerance: 50
-- name: 🇸🇬新加坡节点
+- name: 🇯🇵日本节点
+  include-all: true
+  type: select
+  filter: (?i)(日本|东京|東京|大阪|🇯🇵|\bJP\b|Japan)
+  proxies:
+  - 🇯🇵日本节点-自动
+- name: 🇸🇬新加坡节点-自动
+  hidden: true
   include-all: true
   type: url-test
   filter: (?i)(新加坡|狮城|獅城|🇸🇬|\bSG\b|Singapore)
   interval: 300
   tolerance: 50
-- name: 🇺🇸美国节点
+- name: 🇸🇬新加坡节点
+  include-all: true
+  type: select
+  filter: (?i)(新加坡|狮城|獅城|🇸🇬|\bSG\b|Singapore)
+  proxies:
+  - 🇸🇬新加坡节点-自动
+- name: 🇺🇸美国节点-自动
+  hidden: true
   include-all: true
   type: url-test
   filter: (?i)(美国|美國|洛杉矶|洛杉磯|圣何塞|聖何塞|西雅图|🇺🇸|\bUS\b|\bUSA\b|United\s?States|America)
   interval: 300
   tolerance: 50
-- name: 🇰🇷韩国节点
+- name: 🇺🇸美国节点
+  include-all: true
+  type: select
+  filter: (?i)(美国|美國|洛杉矶|洛杉磯|圣何塞|聖何塞|西雅图|🇺🇸|\bUS\b|\bUSA\b|United\s?States|America)
+  proxies:
+  - 🇺🇸美国节点-自动
+- name: 🇰🇷韩国节点-自动
+  hidden: true
   include-all: true
   type: url-test
   filter: (?i)(韩国|韓國|首尔|首爾|🇰🇷|\bKR\b|Korea)
   interval: 300
   tolerance: 50
-- name: 🇬🇧英国节点
+- name: 🇰🇷韩国节点
+  include-all: true
+  type: select
+  filter: (?i)(韩国|韓國|首尔|首爾|🇰🇷|\bKR\b|Korea)
+  proxies:
+  - 🇰🇷韩国节点-自动
+- name: 🇬🇧英国节点-自动
+  hidden: true
   include-all: true
   type: url-test
   filter: (?i)(英国|英國|伦敦|倫敦|🇬🇧|\bUK\b|\bGB\b|United\s?Kingdom|Britain)
   interval: 300
   tolerance: 50
+- name: 🇬🇧英国节点
+  include-all: true
+  type: select
+  filter: (?i)(英国|英國|伦敦|倫敦|🇬🇧|\bUK\b|\bGB\b|United\s?Kingdom|Britain)
+  proxies:
+  - 🇬🇧英国节点-自动
 - name: Google AI
   type: select
   proxies:

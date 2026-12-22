@@ -268,6 +268,13 @@ def verify(candidate: dict, traffic=True) -> dict:
 
     nodes, per_source = all_outbound_nodes(actual)
     proxies = clash('/proxies')['proxies']
+    group_names = {group['name'] for group in candidate['proxy-groups']}
+    expected_types = {
+        'select': 'Selector',
+        'url-test': 'URLTest',
+        'fallback': 'Fallback',
+        'load-balance': 'LoadBalance',
+    }
     summary = {
         'profile': active['name'],
         'providers': per_source,
@@ -280,10 +287,17 @@ def verify(candidate: dict, traffic=True) -> dict:
         if not live:
             raise RuntimeError(f'策略组「{group["name"]}」未加载')
         members = live.get('all') or []
-        if not members or not set(members) <= nodes:
-            raise RuntimeError(f'策略组「{group["name"]}」成员不是本机节点池中的节点')
-        if group.get('type') == 'url-test' and live.get('type') != 'URLTest':
-            raise RuntimeError(f'策略组「{group["name"]}」类型不是 URLTest')
+        allowed_members = nodes | {
+            member for member in (group.get('proxies') or [])
+            if member in group_names
+        }
+        if not members or not set(members) <= allowed_members:
+            raise RuntimeError(f'策略组「{group["name"]}」成员不是本机节点池中的节点或已定义策略组')
+        expected_type = expected_types.get(group.get('type'))
+        if expected_type and live.get('type') != expected_type:
+            raise RuntimeError(
+                f'策略组「{group["name"]}」类型不是 {expected_type}'
+            )
         region_sizes.append(len(members))
     summary['provider_groups'] = region_sizes
 
@@ -332,20 +346,26 @@ def _probe(url, expected):
 
 
 def snapshot() -> dict:
-    """记录所有策略组的当前选择，供切换机场或重建配置后恢复。"""
+    """记录手动选择；自动测速组只在被手动固定时保存。"""
     proxies = clash('/proxies')['proxies']
-    return {
-        name: entry['now']
-        for name, entry in proxies.items()
-        if entry.get('now') and entry.get('all')
-    }
+    selection = {}
+    for name, entry in proxies.items():
+        if not entry.get('all'):
+            continue
+        if entry.get('type') == 'Selector' and entry.get('now'):
+            selection[name] = entry['now']
+        elif entry.get('fixed'):
+            selection[name] = entry['fixed']
+    return selection
 
 
 def restore(selection: dict) -> int:
     proxies = clash('/proxies')['proxies']
     restored = 0
     for name, target in selection.items():
-        if target in proxies.get(name, {}).get('all', []):
+        live = proxies.get(name, {})
+        options = live.get('all') or []
+        if target in options:
             clash('/proxies/' + urllib.parse.quote(name, safe=''), 'PUT', {'name': target})
             restored += 1
     return restored
