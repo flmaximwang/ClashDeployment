@@ -9,7 +9,7 @@ meta:
   name: 通用分流
   author: flmaximwang@icloud.com
   date: '2026-12-22'
-  version: 3.4.1
+  version: 3.4.2
   desc: "适用于 Mihomo / MetaCubeXD / Clash Verge Rev / Stash 等客户端的代理规则, 使用时完全覆盖机场原始规则, 确保跨机场使用的一致性."
 target_mappings:
   stash:
@@ -50,8 +50,8 @@ target_mappings:
       - Google AI
       - 反VPN直连
       - 学术服务
-      - AI服务
-      - 中国大陆 AI
+      - AI 服务（国际）
+      - AI 服务（大陆）
       - 静态资源
       - 苹果服务
       - 谷歌服务
@@ -194,7 +194,7 @@ proxy-groups:
   - 美国节点
   - 手动选择
   - DIRECT
-- name: AI服务
+- name: AI 服务（国际）
   icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/ChatGPT.png
   type: select
   proxies:
@@ -258,7 +258,7 @@ proxy-groups:
   - 英国节点
   - 手动选择
   - DIRECT
-- name: 中国大陆 AI
+- name: AI 服务（大陆）
   icon: https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.102.0/icons/deepseek-color.svg
   type: select
   proxies:
@@ -767,11 +767,11 @@ proxy-groups:
   - 选择代理
   - 手动选择
   - 静态资源
-  - AI服务
+  - AI 服务（国际）
   - Google AI
   - 反VPN直连
   - 学术服务
-  - 中国大陆 AI
+  - AI 服务（大陆）
   - 加密货币
   - 金融服务
   - 苹果服务

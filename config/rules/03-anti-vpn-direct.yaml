@@ -43,7 +43,7 @@
   - DOMAIN-SUFFIX,ryanair.com,反VPN直连
   - DOMAIN-SUFFIX,easyjet.com,反VPN直连
   - DOMAIN-SUFFIX,ivisa.com,反VPN直连
-  # 强反代理风控：跨国支付 / 银行 / 券商（stripe.com 仍保留在 AI服务）
+  # 强反代理风控：跨国支付 / 银行 / 券商（stripe.com 仍保留在 AI 服务（国际））
   - DOMAIN-SUFFIX,paypal.com,反VPN直连
   - DOMAIN-SUFFIX,paypalobjects.com,反VPN直连
   - DOMAIN-SUFFIX,wise.com,反VPN直连
