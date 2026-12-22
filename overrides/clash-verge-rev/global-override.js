@@ -121,7 +121,16 @@ const PROXY_GROUPS = [
     "name": "手动选择",
     "icon": "https://cdn.jsdelivr.net/gh/shindgewongxj/WHATSINStash@master/icon/select.png",
     "include-all": true,
-    "type": "select"
+    "type": "select",
+    "proxies": [
+      "香港节点-自动",
+      "台湾节点-自动",
+      "新加坡节点-自动",
+      "日本节点-自动",
+      "美国节点-自动",
+      "韩国节点-自动",
+      "英国节点-自动"
+    ]
   },
   {
     "name": "静态资源",

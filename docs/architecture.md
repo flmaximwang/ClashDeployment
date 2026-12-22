@@ -116,7 +116,7 @@ GitHub 的 raw 内容是「最新版本」，不是「某个版本」。如果�
 
 `200 OK` 只能说明接口收到了请求。`verify()` 检查的是内核实际加载了什么：
 
-- `/proxies` 里地区组是 `Selector`，隐藏的自动子组是 `URLTest`；成员都是本机 provider 节点或已声明的子组。
+- `/proxies` 里地区组和手动选择组是 `Selector`，隐藏的自动子组是 `URLTest`；成员都是本机 provider 节点或已声明的子组。
 - `/rules` 条数与期望相等。
 - `/providers/rules` 名字集合与期望相等。
 - DNS 同时应答 TCP 与 UDP 查询。

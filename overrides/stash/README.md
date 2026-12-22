@@ -7,9 +7,9 @@
 与服务端方案类似，这套覆写解决「换机场不想重写规则」的问题，遵循四条约定：
 
 1. **订阅无关**：不引用任何机场自带策略组名，全部策略组通过 `include-all: true` + `filter` 按节点名地区关键字现场生成。
-2. **完全接管机场策略与规则**：`General.stoverride`（v3.4.0）使用 `proxy-groups: #!replace` 与 `rules: #!replace` 清除订阅自带的策略组与规则，并以 `MATCH,通用节点` 兜底；因此多覆写同时启用时，**`General.stoverride` 必须排在列表首位**，让后续覆写（如 `Tailscale-*`、`ClaudeCode`）在其基础上叠加节点与前插规则。
+2. **完全接管机场策略与规则**：`General.stoverride`（v3.4.1）使用 `proxy-groups: #!replace` 与 `rules: #!replace` 清除订阅自带的策略组与规则，并以 `MATCH,通用节点` 兜底；因此多覆写同时启用时，**`General.stoverride` 必须排在列表首位**，让后续覆写（如 `Tailscale-*`、`ClaudeCode`）在其基础上叠加节点与前插规则。
 3. **统一策略组命名与 Stash 兼容规则集**：
-   - 通用出口：`通用节点`（select，可选 `自动选择` / `手动选择` / 各地区组）、`自动选择`（url-test）、`手动选择`；
+   - 通用出口：`通用节点`（select，可选 `自动选择` / `手动选择` / 各地区组）、`自动选择`（url-test）、`手动选择`（select，可选各地区自动子组或具体节点）；
    - 地区组：`🇭🇰香港节点`、`🏝️台湾节点`、`🇯🇵日本节点`、`🇸🇬新加坡节点`、`🇺🇸美国节点`、`🇰🇷韩国节点`、`🇬🇧英国节点`（`select`，可切到隐藏的 `*-自动` 测速子组或手动节点）；
    - 特殊策略组：对齐 `deployment/metacubexd/shared-rules.yaml` 体系，包含 `Google AI`（不含香港，默认美国）、`反VPN直连`（签证预约 / 移民政务 / 强风控站点，默认 `DIRECT`）、`学术服务`（学术出版 / 文献库，默认走 `通用节点`，可整体切 `DIRECT`）、`AI服务`、`中国大陆 AI`、`静态资源`、`苹果服务`、`谷歌服务`、`微软服务`、`Github`、`哔哩哔哩`、`巴哈姆特`、`Youtube`、`Netflix`、`TikTok`、`Telegram`、`Twitter`、`广告拦截`；将 Mihomo 专用的 `GEOSITE` 与 `.mrs` 替换为显式规则及 Stash 兼容的 `text`/`yaml` `rule-providers`；
    - 自建节点统一用 `custom-` 前缀，自动被 `自动选择` / `手动选择` 等动态组排除，避免链式代理或控制面拨号回环。

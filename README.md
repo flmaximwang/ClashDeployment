@@ -173,8 +173,9 @@ sudo python3 deployment/metacubexd/metaxdctl.py update
 
 - Merge 与运行配置的三个键逐段相等。
 - 当前激活的订阅池至少提供一个可用的 `proxy-providers` 或内联 `proxies`。
-- 每个地区组的成员都是当前激活订阅池节点并集或显式子组的子集。
+- 每个地区组和手动选择组的成员都是当前激活订阅池节点并集或显式子组的子集。
 - 地区组是 `select`，其自动子组是 `URLTest`。
+- 手动选择组包含各地区自动子组，可进一步选择地区自动或具体节点。
 - 规则条数与规则集数量对得上。
 - DNS 同时响应 TCP 与 UDP。
 - 经代理口探测三个出口：Discord gateway、GitHub、gstatic 204。
