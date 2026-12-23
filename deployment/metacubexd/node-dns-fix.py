@@ -22,6 +22,7 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -45,10 +46,12 @@ END = '# --- node-dns-fix end ---'
 SELECTOR_GROUP = '选择代理'
 FALLBACK_TARGETS = ('故障转移', '自动选择', '日本节点', '香港节点')
 # 均为国内直连不可达的真实境外目标，避免 gstatic 直连放行掩盖代理全灭
+PROBE_HEADERS = {'User-Agent': 'curl/8'}
 PROBE_TARGETS = (
-    ('https://discord.com/api/v10/gateway', 200),
-    ('https://www.google.com/generate_204', 204),
+    ('https://discord.com/api/v10/gateway', 200, '选择代理'),
+    ('https://www.google.com/generate_204', 204, '谷歌服务'),
 )
+DIRECT_LIKE = ('DIRECT', 'REJECT', 'REJECT-DROP')
 
 
 def log(message: str) -> None:
@@ -115,21 +118,39 @@ def ensure_non_direct(group: str = SELECTOR_GROUP) -> bool:
         return False
 
 
-def proxy_ok(timeout: int = 10) -> bool:
+def probe_proxy(timeout: int = 10) -> tuple[bool, list[str]]:
+    """探活代理并返回 (是否健康, 失败原因列表)。"""
     now, _ = selector_info()
     if now == 'DIRECT':
-        return False
+        return False, [f'{SELECTOR_GROUP}=DIRECT']
     opener = urllib.request.build_opener(
         urllib.request.ProxyHandler({'http': 'http://127.0.0.1:7890', 'https': 'http://127.0.0.1:7890'})
     )
-    for url, expected in PROBE_TARGETS:
+    errors: list[str] = []
+    for url, expected, group in PROBE_TARGETS:
+        if group != SELECTOR_GROUP:
+            group_now, _ = selector_info(group)
+            if group_now in DIRECT_LIKE:
+                errors.append(f'{group}={group_now}（跳过 {urllib.parse.urlparse(url).netloc}）')
+                continue
         try:
-            with opener.open(url, timeout=timeout) as response:
+            request = urllib.request.Request(url, headers=PROBE_HEADERS)
+            with opener.open(request, timeout=timeout) as response:
                 if response.status == expected:
-                    return True
-        except Exception:  # noqa: BLE001 - 尝试下一个探活目标
+                    return True, []
+                errors.append(f'{urllib.parse.urlparse(url).netloc}: HTTP {response.status}')
+        except urllib.error.HTTPError as error:
+            errors.append(f'{urllib.parse.urlparse(url).netloc}: HTTP {error.code}')
             continue
-    return False
+        except Exception as error:  # noqa: BLE001 - 尝试下一个探活目标
+            errors.append(f'{urllib.parse.urlparse(url).netloc}: {type(error).__name__}')
+            continue
+    return False, errors
+
+
+def proxy_ok(timeout: int = 10) -> bool:
+    healthy, _ = probe_proxy(timeout=timeout)
+    return healthy
 
 
 HOST_LINE_RE = rf'(?m)^(\s*)[\"\']?{re.escape(HOST)}[\"\']?:\s*([0-9.]+)\s*$'
@@ -294,12 +315,16 @@ def switch_to(ip: str) -> int:
                 written[BASE] = BASE.read_text(encoding='utf-8')
             if apply_block(ACTIVE, ip):
                 written[ACTIVE] = ACTIVE.read_text(encoding='utf-8')
-            validate(ACTIVE)
-            reload_runtime()
-            time.sleep(2)
+            if written:
+                validate(ACTIVE)
+                reload_runtime()
+                time.sleep(2)
             ensure_non_direct()
-            if not proxy_ok():
-                raise RuntimeError('重载后代理仍不通')
+            healthy, errors = probe_proxy()
+            if not healthy:
+                detail = '；'.join(errors) if errors else '未知原因'
+                prefix = '重载后代理仍不通' if written else '当前入口未变且代理仍不通'
+                raise RuntimeError(f'{prefix}（{detail}）')
         except Exception as error:  # noqa: BLE001
             restored = restore_if_unchanged(backups, written)
             if ACTIVE in restored:
@@ -307,9 +332,10 @@ def switch_to(ip: str) -> int:
                     reload_runtime()
                 except Exception as reload_error:  # noqa: BLE001
                     log(f'回滚后重载失败：{reload_error}')
-            log(f'切换到 {ip} 失败已回滚：{error}')
+            action = f'切换到 {ip} 失败已回滚' if written else f'保持 {ip} 未重载'
+            log(f'{action}：{error}')
             return 1
-        log(f'已切换到 {ip}，代理恢复')
+        log(f'已切换到 {ip}，代理恢复' if written else f'入口 {ip} 未变，代理已恢复')
         return 0
 
 
@@ -318,7 +344,7 @@ def main() -> int:
         pinned = pinned_ip()
         if ensure_non_direct():
             time.sleep(1)
-        healthy = proxy_ok()
+        healthy, errors = probe_proxy()
 
     if healthy and pinned:
         with metaxd.config_lock():
@@ -328,6 +354,8 @@ def main() -> int:
             log(f'代理健康（{SELECTOR_GROUP}={now}），hosts {pinned} 在位')
         return 0
 
+    if errors:
+        log('代理探活失败：' + '；'.join(errors))
     candidates: list[str] = [pinned] if pinned else []
     try:
         candidates += [ip for ip in foreign_a_records() if ip not in candidates]

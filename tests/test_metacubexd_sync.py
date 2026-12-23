@@ -188,3 +188,81 @@ def test_restore_if_unchanged_skips_externally_modified_file(tmp_path, monkeypat
     )
     assert restored == {base}
     assert active.read_text(encoding='utf-8') == 'external-change\n'
+
+
+def test_probe_proxy_sends_user_agent_and_skips_direct_group(monkeypatch):
+    module = load_node_dns_fix()
+    seen = []
+
+    class FakeResponse:
+        def __init__(self, status):
+            self.status = status
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    class FakeOpener:
+        def open(self, request, timeout=10):
+            seen.append((request.full_url, request.get_header('User-agent')))
+            if 'discord.com' in request.full_url:
+                return FakeResponse(200)
+            return FakeResponse(204)
+
+    monkeypatch.setattr(module.urllib.request, 'build_opener', lambda *args: FakeOpener())
+    monkeypatch.setattr(
+        module,
+        'selector_info',
+        lambda group=module.SELECTOR_GROUP: ('自动选择', []) if group == module.SELECTOR_GROUP else ('DIRECT', []),
+    )
+
+    healthy, errors = module.probe_proxy()
+    assert healthy is True
+    assert errors == []
+    assert seen == [('https://discord.com/api/v10/gateway', 'curl/8')]
+
+
+def test_probe_proxy_reports_errors_and_skips_direct_secondary(monkeypatch):
+    module = load_node_dns_fix()
+
+    class FakeOpener:
+        def open(self, request, timeout=10):
+            raise module.urllib.error.HTTPError(request.full_url, 403, 'Forbidden', {}, None)
+
+    monkeypatch.setattr(module.urllib.request, 'build_opener', lambda *args: FakeOpener())
+    monkeypatch.setattr(
+        module,
+        'selector_info',
+        lambda group=module.SELECTOR_GROUP: ('自动选择', []) if group == module.SELECTOR_GROUP else ('DIRECT', []),
+    )
+
+    healthy, errors = module.probe_proxy()
+    assert healthy is False
+    assert any('HTTP 403' in item for item in errors)
+    assert any('谷歌服务=DIRECT' in item for item in errors)
+
+
+def test_switch_to_skips_reload_when_ip_unchanged(tmp_path, monkeypatch):
+    module = load_node_dns_fix()
+    base = tmp_path / 'merge-base.yaml'
+    active = tmp_path / 'active.yaml'
+    content = f'hosts:\n  "{module.HOST}": 1.2.3.4\nmode: rule\n'
+    base.write_text(content, encoding='utf-8')
+    active.write_text(content, encoding='utf-8')
+    calls = []
+
+    monkeypatch.setattr(module, 'ROOT', tmp_path)
+    monkeypatch.setattr(module, 'BASE', base)
+    monkeypatch.setattr(module, 'ACTIVE', active)
+    monkeypatch.setattr(module, 'validate', lambda path: calls.append(('validate', path)))
+    monkeypatch.setattr(module, 'reload_runtime', lambda: calls.append(('reload',)))
+    monkeypatch.setattr(module, 'ensure_non_direct', lambda: False)
+    monkeypatch.setattr(module, 'probe_proxy', lambda: (False, ['discord.com: HTTP 403']))
+    monkeypatch.setattr(module, 'log', lambda message: calls.append(('log', message)))
+
+    rc = module.switch_to('1.2.3.4')
+    assert rc == 1
+    assert not any(call[0] in ('validate', 'reload') for call in calls)
+    assert any('未重载' in call[1] and 'HTTP 403' in call[1] for call in calls if call[0] == 'log')
