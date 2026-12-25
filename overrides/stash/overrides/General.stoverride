@@ -872,6 +872,12 @@ rules: #!replace
 - DOMAIN-SUFFIX,me.com,苹果服务
 - DOMAIN-SUFFIX,mzstatic.com,苹果服务
 - DOMAIN-SUFFIX,apple,苹果服务
+- DOMAIN-SUFFIX,github.com,Github
+- DOMAIN-SUFFIX,githubusercontent.com,Github
+- DOMAIN-SUFFIX,githubassets.com,Github
+- DOMAIN-SUFFIX,github.io,Github
+- DOMAIN-SUFFIX,github.dev,Github
+- DOMAIN-SUFFIX,ghcr.io,Github
 - RULE-SET,StaticResources,静态资源
 - RULE-SET,CDNResources,静态资源
 - RULE-SET,AdditionalCDNResources,静态资源
@@ -940,12 +946,6 @@ rules: #!replace
 - DOMAIN-SUFFIX,twimg.org,Twitter
 - DOMAIN-SUFFIX,twitpic.com,Twitter
 - DOMAIN-SUFFIX,vine.co,Twitter
-- DOMAIN-SUFFIX,github.com,Github
-- DOMAIN-SUFFIX,githubusercontent.com,Github
-- DOMAIN-SUFFIX,githubassets.com,Github
-- DOMAIN-SUFFIX,github.io,Github
-- DOMAIN-SUFFIX,github.dev,Github
-- DOMAIN-SUFFIX,ghcr.io,Github
 - DOMAIN-SUFFIX,microsoft.com,微软服务
 - DOMAIN-SUFFIX,live.com,微软服务
 - DOMAIN-SUFFIX,outlook.com,微软服务

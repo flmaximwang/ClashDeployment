@@ -1,0 +1,15 @@
+- section: Github（须早于 StaticResources，Mihomo）
+  targets:
+  - mihomo
+  items:
+  - GEOSITE,github,Github
+- section: Github（须早于 StaticResources，Stash）
+  targets:
+  - stash
+  items:
+  - DOMAIN-SUFFIX,github.com,Github
+  - DOMAIN-SUFFIX,githubusercontent.com,Github
+  - DOMAIN-SUFFIX,githubassets.com,Github
+  - DOMAIN-SUFFIX,github.io,Github
+  - DOMAIN-SUFFIX,github.dev,Github
+  - DOMAIN-SUFFIX,ghcr.io,Github

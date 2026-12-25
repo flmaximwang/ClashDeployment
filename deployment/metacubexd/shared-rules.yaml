@@ -594,6 +594,7 @@ rules:
 - DOMAIN-SUFFIX,me.com,苹果服务
 - DOMAIN-SUFFIX,mzstatic.com,苹果服务
 - DOMAIN-SUFFIX,apple,苹果服务
+- GEOSITE,github,Github
 - RULE-SET,StaticResources,静态资源
 - RULE-SET,CDNResources,静态资源
 - RULE-SET,AdditionalCDNResources,静态资源
@@ -607,7 +608,6 @@ rules:
 - GEOSITE,telegram,Telegram
 - GEOIP,telegram,Telegram,no-resolve
 - GEOSITE,xbox,Xbox
-- GEOSITE,github,Github
 - GEOSITE,netflix,Netflix
 - GEOSITE,twitch,Twitch
 - GEOIP,netflix,Netflix,no-resolve
