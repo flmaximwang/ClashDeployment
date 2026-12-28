@@ -28,10 +28,10 @@ Merge「自管规则与地区策略」                                          
 运行配置                                                                     内核
 ```
 
-关键决定：**Merge 只允许包含三个键**（`rules`、`rule-providers`、`proxy-groups`）。这是 MetaCubeXD 的 Merge 机制本身能做的事，也是分工的自然边界。
+关键决定：**仓库里的 `shared-rules.yaml` 只允许包含三个键**（`rules`、`rule-providers`、`proxy-groups`），与本机 `merge-base.yaml` 合成为 MetaCubeXD 的 Merge。这是分工的自然边界：
 
-- 只有这三个键可共享，因为它们与节点和本机环境无关。
-- 运行时设置（DNS、TUN、CORS）留在本机的 `merge-base.yaml`，不进仓库：它们与机器的网卡、端口、面板地址绑定。
+- 只有这三个键跨机共享，因为它们与节点和本机环境无关。
+- 运行时设置（DNS、各订阅入口域名的 `fake-ip-filter` / `nameserver-policy`、`hosts`、TUN、CORS）留在本机的 `merge-base.yaml`，不进仓库（仓库中仅保留不含真实域名/DoH/IP 的骨架模板）：它们与机器的网卡、端口、面板地址及本机使用的订阅绑定。
 - 机场凭据只出现在基础配置里，不进仓库、不进 Merge。
 
 ## 节点由内核自己拉
@@ -51,7 +51,8 @@ proxy-providers:
 分工落在这里：
 
 - **内核负责拉。** 按 `interval` 自己生成请求、自己写 `path`、自己按 `health-check` 测速。没有外部下载脚本，定时器 `sync` 也不碰它。面板只在 `/providers/proxies` 里显示状态。
-- **只取 `proxies`。** 订阅里的 `rules`、`proxy-groups`、`dns` 全部丢弃。这就是「机场只提供节点」的实现方式，也是为什么不存在「机场规则混进自管规则」这种可能。
+- **只取 `proxies`。** 订阅里的 `rules`、`proxy-groups`、`dns`（含 `dns.nameserver-policy`）全部丢弃。这就是「机场只提供节点」的实现方式，也是为什么不存在「机场规则混进自管规则」这种可能；相应地，依赖机场官方 DoH 解析入口域名的订阅（以及在 `clash.meta` UA 下省略 `nameserver-policy` 的订阅），需在本机 `merge-base.yaml` 的 `dns.fake-ip-filter` 与 `dns.nameserver-policy` 中显式声明，且禁止设置 `proxy-server-nameserver`。
+- **拉取路由按需分化。** 默认 `proxy: DIRECT` 直连拉取；若某订阅服务端 nginx 拦截云服务器直连 IP（返回 `HTTP 403`），可将该 provider 改为 `proxy: 选择代理`，同时保留至少一条可直连拉取的订阅走 `DIRECT` 作为启动兜底。
 - **组靠动态吸纳，不靠硬编码。** 策略组使用 Mihomo 原生 `include-all: true`，自动吸纳当前激活配置中的全部节点（无论有 1 家还是 N 家 `proxy-providers`，无论 provider 叫什么名字，甚至直接导入远程订阅都兼容）。节点名换了、切池了，组的成员自动跟着换，规则配置一个字都不用改。
 - **凭据只在面板基础配置里。** `url` 里带令牌，所以它只出现在本机容器的基础配置（`机场订阅池 1`、`机场订阅池 2`…）里；仓库里的 `shared-rules.yaml` 不含任何 URL，也不绑定任何 provider 名称。
 - **面板自由建多池、一键切换。** 你可以在 MetaCubeXD「配置文件」页建多个订阅池（每池自由组合 1~N 家机场），点击即可切换；每小时的 `sync` 只更新 Merge，永远尊重当前激活的池。
@@ -68,13 +69,13 @@ proxy-providers:
 期望 Merge = merge-base.yaml | shared-rules.yaml
 ```
 
-然后把运行配置收敛到它。这样有几个直接好处：
+然后把控制面 Merge 与运行配置 `active.yaml` 一起收敛到它（检测全部键的新增、修改与删除，而不仅限于 `MERGE_KEYS`）。这样有几个直接好处：
 
-- **幂等。** 已经一致时什么都不写。手改过 Merge 也会被拉回来。
-- **可审计。** 仓库里的文件就是唯一真相，不存在「机器上的配置是什么」这个问题。
+- **幂等且免无意义重载。** 已经一致时什么都不写；若仅控制面 Merge 滞后而运行配置已与期望一致（例如 `node-dns-fix.py` 刚同时更新了 `merge-base.yaml` 与 `active.yaml` 并热重载），`sync` 仅对齐控制面 Merge，不触发多余重载。手改过 Merge 或本机更新了 `merge-base.yaml`（如 `dns`、`hosts`）都会在 `sync` 时自动收敛。
+- **可审计。** 仓库 `shared-rules.yaml` 与本机 `merge-base.yaml` 共同构成唯一真相，不存在「机器上的配置是什么」这个问题。
 - **可回滚。** 不需要记「上次改了什么」，只需要一份完整快照。
 
-代价是每次同步都要重算全部三个键。对 6000 条规则、几十个组这个量级，成本是毫秒级，可以接受。
+代价是每次同步都要重算并比对期望 Merge。对 6000 条规则、几十个组这个量级，成本是毫秒级，可以接受。
 
 ## 顺序：先校验，后写入
 
@@ -106,9 +107,9 @@ GitHub 的 raw 内容是「最新版本」，不是「某个版本」。如果�
 
 ## 失败必须可回滚
 
-同步的写操作分三步：写 Merge → 重新激活 → 回读确认。中间任一步失败，运行配置可能停在半套状态。
+同步的写操作通常分三步：写 Merge → 重新激活 → 回读确认。若运行配置已由 `node-dns-fix` 等流程热更新且与期望一致，则只写 Merge 并回读确认，不触发重载。
 
-所以写之前先把当前 Merge 存成 `merge-before-last-sync.yaml`，异常路径统一走 `_rollback()`：把快照写回、重新激活、再用快照本身做一次不花流量的验收。
+所以写之前先把当前 Merge 存成 `merge-before-last-sync.yaml`，异常路径统一走 `_rollback()`：把快照写回；若本次触发过激活，再重新激活并用快照本身做一次不花流量的验收。
 
 `sync` 和 `node-dns-fix` 共用 `/opt/metacubexd-prod/config.lock`（`flock`），所有配置写入、激活、回滚都在锁内串行执行；`node-dns-fix` 用原子写，并且回滚前确认文件仍是本次写入的内容，避免覆盖其他流程的合法修改。
 

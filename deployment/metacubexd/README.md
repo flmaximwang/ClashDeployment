@@ -13,12 +13,12 @@
 | 文件 / 目录 | 类型 | 说明 |
 | --- | --- | --- |
 | `shared-rules.yaml` | 编译产物（勿手改） | 由 `make build-mihomo` / `scripts/build-rules.py --target mihomo` 生成；仅含 `rule-providers`、`rules`、`proxy-groups` 三段，供服务器定时从 GitHub 拉取并在装机时离线兜底 |
-| `merge-base.yaml` | 运行时骨架 | DNS、sniffer、TUN、CORS 等内核与环境参数（不含规则与节点）；装机时落到 `/opt/metacubexd-prod/config/merge-base.yaml` |
-| `providers.example.yaml` | 可选模板 | 多机场订阅池写法示例；仅在用 `--pool-file` 或面板新建多机场 Local 配置时参考复制，含真实 token 的副本（如 `providers.yaml`）不会入库 |
+| `merge-base.yaml` | 运行时骨架 | DNS（含各订阅入口域名的 `fake-ip-filter` 与 `nameserver-policy`，禁止设 `proxy-server-nameserver`）、sniffer、TUN、CORS 等内核与环境参数；装机时落到 `/opt/metacubexd-prod/config/merge-base.yaml`，修改后执行 `metaxdctl.py sync` 即可原子生效 |
+| `providers.example.yaml` | 可选模板 | 多机场订阅池写法示例（含 `DIRECT` 启动兜底与防 `HTTP 403` 的 `proxy: 选择代理` 示范）；仅在用 `--pool-file` 或面板新建多机场 Local 配置时参考复制，含真实 token 的副本（如 `providers.yaml`）不会入库 |
 | `metaxd.py` | 公共库 | 控制面 API、Mihomo 内核 API、`mihomo -t` 校验、节点选择快照/恢复与验收 |
-| `metaxdctl.py` | CLI 工具 | `install` / `sync` / `status` / `rollback` / `update`；在仓库内与部署目录 `/opt/metacubexd-prod/` 下均可自动解析路径 |
-| `node-dns-fix.py` | 自愈脚本 | 机场入口域名被污染到死 IP 时自动探测并补写 `merge-base.yaml` 与 `active.yaml` 的 `hosts` 段 |
-| `systemd/` | 单元模板 | `metacubexd-rules-sync.{service,timer}`（每小时同步规则）与 `node-dns-fix.{service,timer}`（每 10 分钟自愈入口 DNS） |
+| `metaxdctl.py` | CLI 工具 | `install` / `sync` / `status` / `rollback` / `update`；`sync` 会检测 `merge-base.yaml` 与 `shared-rules.yaml` 全部键的变更，并与 `node-dns-fix.py` 协同避免误覆盖或无意义重载 |
+| `node-dns-fix.py` | 自愈脚本 | 单一指定入口域名被污染到死 IP 时自动探测并补写 `merge-base.yaml` 与 `active.yaml` 的 `hosts` 段；注意 `hosts` 优先级高于 `dns.nameserver-policy`，机场迁移官方 DoH 后需清理旧固定 IP |
+| `systemd/` | 单元模板 | `metacubexd-rules-sync.{service,timer}`（每小时同步 Merge）与 `node-dns-fix.{service,timer}`（每 10 分钟自愈入口 DNS） |
 
 ## 常用命令
 
@@ -41,7 +41,7 @@ sudo python3 deployment/metacubexd/metaxdctl.py install \
     --repo flmaximwang/ClashDeployment
 ```
 
-使用多机场订阅池时，可复制 `providers.example.yaml` 填写订阅 URL 后改为 `--pool-file <你的文件>`。
+使用多机场订阅池时，可复制 `providers.example.yaml` 填写订阅 URL 后改为 `--pool-file <你的文件>`。若某订阅对云服务器直连 IP 返回 `HTTP 403`，可将其 `proxy` 设为 `选择代理`，同时保留至少一条可直连拉取的订阅使用 `proxy: DIRECT` 作为启动兜底；同时把各订阅节点入口域名写入本机 `/opt/metacubexd-prod/config/merge-base.yaml` 的 `dns.fake-ip-filter` 与 `dns.nameserver-policy`（示例仅占位，需替换为订阅对应的官方 DoH，禁止设置 `proxy-server-nameserver`），再运行 `metaxdctl.py sync` 生效。
 
 ### 3. 升级现有服务器的 `metaxdctl.py`（路径迁移后必做）
 

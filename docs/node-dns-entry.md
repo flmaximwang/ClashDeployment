@@ -39,8 +39,8 @@ hosts:
 
 为什么写在 `config/merge-base.yaml` 而不是直接改 `data/active.yaml`：
 
-- `metaxdctl.py sync` 每小时用 `merge-base.yaml` + GitHub 的 `shared-rules.yaml` 重新生成运行配置，直接写 `active.yaml` 会被覆盖；
-- `merge-base.yaml` 是运行时骨架的真相，`sync` 的收敛校验只看 `rules` / `rule-providers` / `proxy-groups` 三个键，`hosts` 既不会被比对掉，也不会被抹掉。
+- `metaxdctl.py sync` 每小时在 `config.lock` 锁内读取本机 `merge-base.yaml` 与 GitHub 的 `shared-rules.yaml` 合成期望 Merge；直接写 `active.yaml` 会被下次 `sync` 覆盖；
+- `merge-base.yaml` 是本机运行时骨架的真相，`sync` 会比对期望 Merge 中的全部键（含 `dns`、`hosts` 等）；当 `node-dns-fix.py` 已同时更新 `merge-base.yaml` 与 `active.yaml` 并热重载后，下次 `sync` 会检测到运行配置已与期望一致，仅对齐控制面 Merge 而不触发无意义重载，也不会覆盖刚写入的 `hosts`。
 
 ## 自愈
 
@@ -48,7 +48,7 @@ hosts:
 
 逻辑：
 
-1. **代理健康**（经 7890 探 gstatic 拿到 204）→ 只确保 hosts 在位，不重载，不打扰连接；
+1. **代理健康**（`选择代理` 未落到 `DIRECT` 且经 7890 探活 `discord.com` / `google.com` 成功）→ 只确保 hosts 在位，不重载，不打扰连接；
 2. **代理不通** → 用 check-host.net 的境外探针取真实 A 记录，按出现次数排序；
 3. 对候选 IP 逐个做 TCP 探活（13601 / 13600 / 14600 / 15600 / 13026），选第一个通的；
 4. 写 `merge-base.yaml` 与 `active.yaml`（只动带 `# --- node-dns-fix begin/end ---` 标记的那一段）；
@@ -96,6 +96,8 @@ sudo python3 /opt/metacubexd-prod/scripts/metaxdctl.py sync
 
 ## 边界
 
+- **`hosts` 与 `dns.nameserver-policy`（官方 DoH）的优先级**：在 Mihomo 中，`hosts` 优先级高于 `dns.nameserver-policy`。当机场已提供或迁移至官方 DoH 时，推荐在本机 `merge-base.yaml` 中将节点入口域名写入 `dns.fake-ip-filter` 与 `dns.nameserver-policy`（指向官方 DoH，严禁设置 `proxy-server-nameserver`），并**同步清理 `hosts` 中旧的固定 IP**（同时停用对应的 `node-dns-fix.timer` 或更新 `HOST`），避免失效的 `hosts` 固定 IP 遮蔽新的 DoH 解析结果；清理后运行 `metaxdctl.py sync` 即可原子生效。
+- **多订阅场景**：`node-dns-fix.py` 目前只针对单个配置常量 `HOST` 做 `hosts` 兜底；其余订阅的入口域名统一由本机 `merge-base.yaml` 的 `dns.nameserver-policy` + `dns.fake-ip-filter` 负责。且探活基于 `选择代理` 当前实际出口，只要当前策略组经其他健康订阅可通即不会触发重探。
 - **机场整段故障**：所有候选 IP 都不通，脚本不动配置，等机场恢复。
 - **机场换入口域名**：`HOST` 常量需要跟着改。出现「域名变了但脚本还在钉旧域名」的症状是：代理恢复了却仍然全灭，且 hosts 里那条域名已经不在订阅里。改完 `HOST` 后重跑一次。
 - **机场改了端口**：`PORTS` 只是探活用的候选集，不影响实际连接（实际端口来自订阅），但端口全变会导致探测误判，需要同步更新 `PORTS`。

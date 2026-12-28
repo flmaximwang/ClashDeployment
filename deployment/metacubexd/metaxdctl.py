@@ -2,13 +2,13 @@
 """MetaCubeXD All-in-one 部署与同步 CLI。
 
     install   首次装机：建目录、生成运行时密钥、导入基础配置与 Merge、启动容器
-    sync      从 GitHub 拉取覆写并收敛（幂等；每小时由 systemd 触发）
+    sync      从 GitHub 拉取 shared-rules 并与本机 merge-base 合成收敛（幂等；每小时由 systemd 触发）
     status    只读体检：容器、激活配置、规则/规则组/地区组/出口
     rollback  把 Merge 恢复到上一次成功同步前的快照并重新激活
     update    拉取配置的镜像并安全更新运行中的容器（校验失败自动回滚）
 
-所有子命令都只做“收敛到期望状态”，不做增量补丁：期望状态 = merge-base.yaml
-加上 GitHub 仓库里的 shared-rules.yaml，二者都由仓库唯一决定。
+所有子命令都只做“收敛到期望状态”，不做增量补丁：期望状态 = 本机 merge-base.yaml
+加上 GitHub 仓库里的 shared-rules.yaml（前者维护运行时参数与本机 DNS/hosts，后者由仓库唯一决定）。
 """
 from __future__ import annotations
 
@@ -363,7 +363,28 @@ def install_units() -> None:
 # --------------------------------------------------------------------------- sync
 
 def desired_merge(shared: dict) -> dict:
-    return metaxd.load_file(local_config_path(LOCAL_BASE_CANDIDATES, 'merge-base.yaml')) | shared
+    base = metaxd.load_file(local_config_path(LOCAL_BASE_CANDIDATES, 'merge-base.yaml')) or {}
+    return base | shared
+
+
+def merge_drift(expected: dict, current: dict, running: dict) -> tuple[bool, list[str], list[str]]:
+    """比较期望 Merge 与当前 Merge、运行配置的差异。
+
+    返回 (merge_changed, running_drift, removed_keys)：
+    - merge_changed: 控制面 Merge 是否与期望不一致（含新增、修改、删除键）；
+    - running_drift: 运行配置 active.yaml 与期望不一致的键（含已从 Merge 删除但仍残留在运行配置中的键）；
+    - removed_keys: 曾存在于当前 Merge、现已从期望 Merge 删除的键。
+    """
+    removed_keys = [key for key in current if key not in expected]
+    merge_changed = current != expected
+    running_drift = [
+        key for key, value in expected.items()
+        if running.get(key) != value
+    ]
+    for key in removed_keys:
+        if key in running:
+            running_drift.append(key)
+    return merge_changed, running_drift, removed_keys
 
 
 def sync(args) -> None:
@@ -372,52 +393,74 @@ def sync(args) -> None:
     if not repo:
         raise SystemExit('缺少 --repo owner/name（或 install 时用 --repo 写进 deployment.json）')
     shared, commit = fetch_shared(repo)
-    expected_merge = desired_merge(shared)
 
     with metaxd.config_lock():
-        current = metaxd.load_yaml(metaxd.read_merge())
-        running = metaxd.running_config()
+        # 在配置锁内读取 merge-base.yaml，避免与 node-dns-fix.py 更新 hosts 产生并发覆盖。
+        expected_merge = desired_merge(shared)
+        current = metaxd.load_yaml(metaxd.read_merge()) or {}
+        running = metaxd.running_config() or {}
         prev_active = metaxd.active_profile()
 
-        if all(
-            current.get(key) == shared[key] and running.get(key) == shared[key]
-            for key in metaxd.MERGE_KEYS
-        ):
-            metaxd.verify(shared, traffic=False)
-            log(f'GitHub {commit}：覆写与生产一致，无需写入')
+        merge_changed, running_drift, removed_keys = merge_drift(
+            expected_merge, current, running
+        )
+
+        if not merge_changed and not running_drift:
+            metaxd.verify(expected_merge, traffic=False)
+            log(f'GitHub {commit}：Merge 与生产一致，无需写入')
             return
 
-        candidate = running | expected_merge
+        candidate = {
+            key: value for key, value in running.items()
+            if key not in removed_keys
+        } | expected_merge
         metaxd.validate(candidate)
 
         snapshot_path = metaxd.ROOT / 'merge-before-last-sync.yaml'
         write(snapshot_path, metaxd.read_merge())
-        selection = metaxd.snapshot()
+        need_activate = bool(running_drift)
+        selection = metaxd.snapshot() if need_activate else {}
         merge_written = False
 
         try:
             metaxd.write_merge(expected_merge)
             merge_written = True
-            if metaxd.active_profile()['id'] != prev_active['id']:
-                raise RuntimeError('写入期间激活配置发生变化')
-            metaxd.activate(prev_active['id'])
-            applied = metaxd.running_config()
-            for key in metaxd.MERGE_KEYS:
-                if applied.get(key) != shared[key]:
-                    raise RuntimeError(f'重新激活后 {key} 与期望不一致')
-            metaxd.all_outbound_nodes(applied)
-            summary = metaxd.verify(shared, traffic=False)
-            metaxd.restore(selection)
+            if need_activate:
+                if metaxd.active_profile()['id'] != prev_active['id']:
+                    raise RuntimeError('写入期间激活配置发生变化')
+                metaxd.activate(prev_active['id'])
+                applied = metaxd.running_config() or {}
+                for key, value in expected_merge.items():
+                    if applied.get(key) != value:
+                        raise RuntimeError(f'重新激活后 {key} 与期望不一致')
+                for key in removed_keys:
+                    if key in applied:
+                        raise RuntimeError(f'重新激活后 {key} 未按期望移除')
+                metaxd.all_outbound_nodes(applied)
+                summary = metaxd.verify(expected_merge, traffic=False)
+                metaxd.restore(selection)
+            else:
+                # 运行配置已与期望一致（例如 node-dns-fix.py 已同步更新 merge-base.yaml 与 active.yaml 并热重载），
+                # 仅对齐控制面 Merge，避免无意义重载。
+                summary = metaxd.verify(expected_merge, traffic=False)
         except Exception as error:
             log(f'同步失败：{error}')
             if merge_written:
                 try:
-                    _rollback(snapshot_path, prev_active['id'])
+                    _rollback(
+                        snapshot_path,
+                        prev_active['id'],
+                        reactivate=need_activate,
+                    )
                 except Exception as rollback_error:
                     log(f'回滚失败：{rollback_error}')
             raise
 
-        metaxd.save_state(metaxd.snapshot())
+        if need_activate:
+            metaxd.save_state(metaxd.snapshot())
+        else:
+            log(f'GitHub {commit}：运行配置已与期望一致，已对齐 Merge（无需重载）')
+            return
 
     if not args.skip_traffic:
         try:
@@ -429,15 +472,20 @@ def sync(args) -> None:
     log(json.dumps(summary | {'github': commit}, ensure_ascii=False, indent=2))
 
 
-def _rollback(snapshot_path: Path, prev_active_id: str | None = None) -> None:
+def _rollback(
+    snapshot_path: Path,
+    prev_active_id: str | None = None,
+    reactivate: bool = True,
+) -> None:
     if not snapshot_path.exists():
         return
     log('同步失败，回滚到上一份 Merge')
     snapshot = metaxd.load_yaml(snapshot_path.read_text())
     metaxd.write_merge(snapshot)
-    target_id = prev_active_id or metaxd.active_profile()['id']
-    metaxd.activate(target_id)
-    metaxd.verify(snapshot, traffic=False)
+    if reactivate:
+        target_id = prev_active_id or metaxd.active_profile()['id']
+        metaxd.activate(target_id)
+        metaxd.verify(snapshot, traffic=False)
 
 
 def rollback(args) -> None:
@@ -459,9 +507,10 @@ def status(args) -> None:
         ['docker', 'inspect', '--format', '{{.State.Status}} {{.State.Health.Status}}', metaxd.CONTAINER],
         capture_output=True, text=True, check=False,
     ).stdout.strip()
-    running = metaxd.running_config()
-    merge = metaxd.load_yaml(metaxd.read_merge())
-    drift = [key for key in metaxd.MERGE_KEYS if merge.get(key) != running.get(key)]
+    running = metaxd.running_config() or {}
+    merge = metaxd.load_yaml(metaxd.read_merge()) or {}
+    check_keys = list(dict.fromkeys((*metaxd.MERGE_KEYS, *merge)))
+    drift = [key for key in check_keys if merge.get(key) != running.get(key)]
     nodes, per_provider = metaxd.all_outbound_nodes(running)
     report = {
         'container': container,
@@ -783,7 +832,7 @@ def main() -> int:
     p.add_argument('--force', action='store_true')
     p.set_defaults(func=install)
 
-    p = sub.add_parser('sync', help='从 GitHub 拉取覆写并收敛')
+    p = sub.add_parser('sync', help='从 GitHub 拉取 shared-rules 并与本机 merge-base 合成收敛')
     p.add_argument('--repo', help='GitHub 仓库 owner/name，默认取 deployment.json')
     p.add_argument('--skip-traffic', action='store_true')
     p.set_defaults(func=sync)

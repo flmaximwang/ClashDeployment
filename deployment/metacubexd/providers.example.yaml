@@ -4,7 +4,12 @@
 # - 规则与地区组已改用 Mihomo 原生 `include-all: true`，自动吸纳当前激活配置里的全部机场节点
 # - 你可以在 MetaCubeXD 面板里新建多个池（例如「机场订阅池 1」「机场订阅池 2」「单机场备用」），随时在 UI 一键切换
 # - 每个池里的 provider 名称与数量完全自由（1 家、2 家、N 家均可）；不同池复用同一家机场时把 path 写成相同路径即可共享缓存
-# - 定时 sync 只更新 Merge（自管规则与地区策略），不会切走你当前选中的订阅池
+# - 定时 sync 只更新 Merge（本机 merge-base.yaml + 仓库 shared-rules.yaml），不会切走你当前选中的订阅池
+# - 订阅拉取防拦截原则：部分订阅服务端 nginx 会对云服务器直连 IP 返回 HTTP 403，配置 `proxy: DIRECT` 会导致缓存冻结不更新；
+#   可将受拦截订阅改为 `proxy: 选择代理`，同时务必保留至少一条可直连拉取的订阅使用 `proxy: DIRECT` 作为启动兜底
+# - 入口 DNS 原则：`proxy-providers` 仅导入 `proxies:`、忽略订阅里的 `dns.nameserver-policy`（且部分机场按 UA 省略该段）；
+#   请将各订阅节点入口域名写入宿主本机 `/opt/metacubexd-prod/config/merge-base.yaml` 的 `dns.fake-ip-filter` 与
+#   `dns.nameserver-policy`（指向官方 DoH，严禁设置 `proxy-server-nameserver`），再执行 `metaxdctl.py sync` 生效
 
 proxy-providers:
   airport_a:
@@ -12,7 +17,7 @@ proxy-providers:
     url: https://example.com/subscribe?token=REPLACE_ME_A
     path: ./airport_a.yaml
     interval: 21600
-    proxy: DIRECT
+    proxy: DIRECT # 保留一条可直连拉取的订阅作为启动兜底，避免冷启动循环依赖
     header:
       User-Agent:
         - mihomo/1.19.33
@@ -26,7 +31,7 @@ proxy-providers:
     url: https://example.com/subscribe?token=REPLACE_ME_B
     path: ./airport_b.yaml
     interval: 21600
-    proxy: DIRECT
+    proxy: 选择代理 # 若服务端对云服务器直连 IP 返回 HTTP 403，走代理拉取可正常 HTTP 200 刷新；可直连时也可改为 DIRECT
     header:
       User-Agent:
         - mihomo/1.19.33

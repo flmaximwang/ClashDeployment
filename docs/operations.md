@@ -4,8 +4,8 @@
 
 | 入口 | 用途 |
 | --- | --- |
-| `metaxdctl.py install` | 首次装机、换机场、改运行时骨架 |
-| `metaxdctl.py sync` | 收敛 GitHub 覆写（定时器自动跑） |
+| `metaxdctl.py install` | 首次装机、换基础订阅池 |
+| `metaxdctl.py sync` | 收敛本机 `merge-base.yaml` 与 GitHub `shared-rules.yaml`（定时器自动跑） |
 | `metaxdctl.py status --verify` | 只读体检 |
 | `metaxdctl.py update` | 拉取配置镜像并安全更新容器（无变化跳过，失败回滚） |
 
@@ -44,20 +44,42 @@ sudo python3 /opt/metacubexd-prod/scripts/metaxdctl.py rollback
 
 退回上一次成功同步前的 Merge 快照（`merge-before-last-sync.yaml`），重新激活并验收。
 
-注意 `rollback` 只能退一步，而且只退 Merge。要退更远，直接改仓库再 `sync` —— 因为同步是收敛式的，把文件改对就会回到正确状态。
+注意 `rollback` 只能退一步，而且只退 Merge。要退更远，直接改仓库 `shared-rules.yaml` 或本机 `merge-base.yaml` 再 `sync` —— 因为同步是收敛式的，把文件改对就会回到正确状态。
 
-## 改运行时骨架
+## 改运行时骨架（DNS / `nameserver-policy` / `hosts` 等）
 
-DNS、sniffer、TUN、CORS、`mode` 这些在仓库 `deployment/metacubexd/merge-base.yaml`（部署到服务器后位于 `/opt/metacubexd-prod/config/merge-base.yaml`）。改完要重新装机：
+DNS、sniffer、TUN、CORS、`mode`、`hosts` 这些运行时参数在仓库模板 `deployment/metacubexd/merge-base.yaml`，部署到服务器后由宿主本机 `/opt/metacubexd-prod/config/merge-base.yaml` 维护。修改本机 `merge-base.yaml` 后**不需要重装**，直接执行 `sync` 即可走完 `mihomo -t` 校验 → 备份 → 写入 Merge → 激活 → 校验/失败回滚流程（若运行配置已由 `node-dns-fix` 等流程热更新，则只对齐 Merge，不重载）：
 
 ```bash
-sudo python3 /opt/metacubexd-prod/scripts/metaxdctl.py install --force \
-    --secret "$(grep '^CLASH_SECRET=' /opt/metacubexd-prod/runtime.env | cut -d= -f2)" \
-    --airport-name '机场名' --airport-url '订阅链接' \
-    --repo owner/repo
+sudo python3 /opt/metacubexd-prod/scripts/metaxdctl.py sync
+sudo python3 /opt/metacubexd-prod/scripts/metaxdctl.py status --verify
 ```
 
-`--force` 会重建容器，但 **Merge 与节点选择在重建前会重新写入并恢复**。如果只想换 DNS 而不想动别的，更轻的做法是直接改 Merge 后重新激活（面板里点一下），但那就不在脚本管理范围内了 —— 下次 `sync` 只会覆盖三个键，DNS 是你自己改的，不会被覆盖，也不会被记录。
+### 节点入口 DNS 策略配置原则
+
+- **为什么必须写进本机 `merge-base.yaml`**：Mihomo 的 `proxy-providers` 仅导入订阅里的 `proxies:`，会丢弃订阅自带的 `dns.nameserver-policy`；且部分订阅在 `clash.meta` User-Agent 下不再下发 `dns.nameserver-policy`。当机场节点入口 IP 频繁轮换时，默认公共 DNS 会返回陈旧或不可达 IP。
+- **正确写法**：将各订阅的节点入口域名显式加入宿主本机 `/opt/metacubexd-prod/config/merge-base.yaml` 的 `dns.fake-ip-filter` 与 `dns.nameserver-policy`（指向对应机场的官方 DoH，勿把真实域名/DoH 提交到仓库）：
+
+```yaml
+dns:
+  # ... 其余基础 DNS 配置 ...
+  nameserver-policy:
+    '+.node-entry.provider-a.example.com': 'https://doh.provider-a.example.com/dns-query'
+    '+.node-entry.provider-b.example.com': 'https://doh.provider-b.example.com/dns-query'
+  fake-ip-filter:
+    - '*.lan'
+    - '*.local'
+    - +.tencentyun.com
+    - +.tailscale.com
+    - +.tailscale.io
+    - +.ts.net
+    - '+.node-entry.provider-a.example.com'
+    - '+.node-entry.provider-b.example.com'
+```
+
+- **严禁设置 `proxy-server-nameserver`**：一旦设置 `proxy-server-nameserver`，代理节点域名会改走该列表而绕过 `nameserver-policy`，导致针对各订阅入口域名配置的官方 DoH 策略失效。
+- **`hosts` 优先级高于 `nameserver-policy`**：若某机场已迁移官方 DoH，务必同步清理或更新本机 `merge-base.yaml` 的 `hosts` 中针对该域名的旧固定 IP、更新对应的 `dns.nameserver-policy`（并检查 `node-dns-fix` 定时器是否仍在回写旧 `HOST`），否则失效的 `hosts` 固定 IP 会遮蔽新的 DoH 解析结果。改完后执行 `metaxdctl.py sync` 即可把删除的 `hosts` 项从 Merge 与 `active.yaml` 中原子清除。
+- 请勿在面板 UI 里手改 Merge 来代替修改 `merge-base.yaml`，否则下次 `sync` 会以 `merge-base.yaml | shared-rules.yaml` 为准把面板手改收敛回来。
 
 ## 更新镜像
 
@@ -91,23 +113,26 @@ docker logs --tail 50 metacubexd-prod
 
 容器 `--restart unless-stopped`，正常会自己起来。起不来看日志里 `mihomo` 的报错 —— 多半是配置语法（此时 `validate` 会在写入前就拦住，能进到这一步通常是磁盘或权限问题）。
 
-### 容器健康但没节点
+### 容器健康但没节点或订阅长期冻结不更新
 
-`status` 里 `nodes` 为 0：
+`status` 里 `nodes` 为 0，或面板 `/providers/proxies` 中某 provider 的 `updatedAt` 长时间停留在旧时间、节点列表/入口域名与订阅最新内容不符：
 
-- 订阅 URL 失效或过期 —— 面板里看基础配置的 `proxy-providers.active` 状态。
-- 出口不通 —— 容器拉订阅走 `proxy: DIRECT`，需要宿主机本身能出去。
-- 间隔太长 —— `interval: 21600`，改完 URL 要等或手动刷新。
+- 订阅 URL 失效或过期 —— 面板里看基础配置的 `proxy-providers.<name>` 状态。
+- **直连 IP 被服务端拦截（`HTTP 403`）导致缓存冻结**：部分订阅服务端 nginx 会对云服务器直连 IP 返回 `HTTP 403`。若该 provider 配置了 `proxy: DIRECT`，Mihomo 刷新失败后会静默保留旧缓存文件，节点入口更新后导致全线超时。
+  - **排查**：在宿主机直连测试 `curl -I -A 'mihomo/1.19.33' '<订阅 URL>'` 与经代理测试 `curl -I -x http://127.0.0.1:7890 -A 'mihomo/1.19.33' '<订阅 URL>'`。
+  - **修复**：在面板基础配置中将返回 `403` 的 provider 改为 `proxy: 选择代理`（通常可恢复 `HTTP 200`），同时**务必保留至少一条可直连拉取的订阅维持 `proxy: DIRECT` 作为启动兜底**，避免冷启动时所有 provider 互相依赖代理形成死锁。
+- 出口不通 —— 配置了 `proxy: DIRECT` 的订阅需要宿主机本身能直连；配置了 `proxy: 选择代理` 的订阅需要兜底订阅先拉起可用节点。
+- 间隔太长 —— `interval: 21600`，改完配置后可手动触发刷新。
 
 手动刷新 provider（节点是内核自己拉的，不需要外部脚本）：
 
 ```bash
-# 面板 provider 页面点刷新，或 path 留空按原 URL 重拉
-curl -X PUT http://127.0.0.1:9090/providers/proxies/active \
+# 面板 provider 页面点刷新，或调内核 API（将 <name> 换为对应 provider 名，如 active / airport_a / airport_b）
+curl -X PUT http://127.0.0.1:9090/providers/proxies/<name> \
      -H "Authorization: Bearer $CLASH_SECRET"
 ```
 
-缓存文件是 `data/airport.yaml`（相对 `data/` 的 `path`），内核自己写，删掉也会重拉；不要去编辑它。
+缓存文件位于 `data/` 下（对应 provider 的 `path`），由内核自行写入，删掉也会重拉；不要手动编辑它。
 
 ### DNS 不通
 
@@ -121,14 +146,24 @@ dig @127.0.0.1 -p 1053 discord.com +short
 - 有应答但为空：内核的 `nameserver` 在 `merge-base.yaml`，确认上游可达。
 - 只有 UDP 通、TCP 不通：`dns.listen` 必须是 `0.0.0.0:1053`（容器内），写 `127.0.0.1:1053` 时容器外 TCP 打不进来。
 
-### 出口探测失败
+### 出口探测失败或代理全挂（完整排障顺序）
 
-`verify` 报 `出口探测失败：https://...`：
+`verify` 报 `出口探测失败：https://...` 或所有走代理的业务一起超时时，按以下顺序定位：
 
-- 先手动验：`curl -x http://127.0.0.1:7890 -o /dev/null -w '%{http_code}' https://www.gstatic.com/generate_204`
-- 返回 `000`：节点不可用或规则把流量送进了坏组。
-- 返回 `200` 但验收要的是 `204`：出口是透明代理或中间设备改写了响应，不一定是故障。
-- 只想跳过探测：`sync --skip-traffic` / `status --verify` 无此开关，用 `sync --skip-traffic` 确认收敛即可。
+1. **先做基础出口探测**：
+   `curl -x http://127.0.0.1:7890 -o /dev/null -w '%{http_code}\n' https://discord.com/api/v10/gateway`（期望 `200`）与 `https://www.gstatic.com/generate_204`（期望 `204`）。
+   - 返回 `000`：节点不可用、入口 DNS 失效，或策略组停在死节点/坏组。
+   - gstatic 返回 `200` 但验收要 `204`：出口存在透明代理或中间设备改写响应。
+2. **检查策略组当前选中项（勿长期停留在单一易失效叶子节点）**：
+   - 在面板或 `/proxies` 检查 `选择代理` 以及各地区/业务策略组（如 `香港节点`、`日本节点`、`谷歌服务` 等）。
+   - 若组被手动固定在单个已失效的叶子节点或误落到 `DIRECT`，立刻切回对应的 `*-自动` 组（或 `选择代理` → `故障转移` / `自动选择`），避免单节点下线导致长期不可用。
+3. **检查订阅缓存是否被 `HTTP 403` 冻结**：
+   - 查看 `/providers/proxies` 的 `updatedAt`；若某 provider 长期未刷新且宿主机直连返回 `HTTP 403`，按上节改为 `proxy: 选择代理`（保留一条可直连订阅作为 `DIRECT` 启动兜底）并手动刷新。
+4. **检查入口 DNS（`hosts` 优先级 & 官方 DoH `nameserver-policy`）**：
+   - 检查 `/opt/metacubexd-prod/config/merge-base.yaml` 与 `data/active.yaml` 是否存在陈旧/失联的 `hosts` 固定 IP；`hosts` 优先级高于 `dns.nameserver-policy`，机场迁移官方 DoH 后必须清理旧 `hosts` 固定项并更新本地 `nameserver-policy`。
+   - 确认各订阅节点入口域名已写入本机 `merge-base.yaml` 的 `dns.fake-ip-filter` 与 `dns.nameserver-policy`（指向官方 DoH），且**未设置 `proxy-server-nameserver`**。
+5. **原子应用并复验**：
+   - 修改完本机 `merge-base.yaml` 后运行 `sudo python3 /opt/metacubexd-prod/scripts/metaxdctl.py sync`（仅做配置收敛可用 `--skip-traffic`），再执行 `sudo python3 /opt/metacubexd-prod/scripts/metaxdctl.py status --verify` 确认全绿。
 
 ### 节点入口域名解析到假 IP
 症状：机器正常、节点列表有内容，但**所有**节点延迟超时，走代理的请求全 `000`，依赖代理的服务（Discord 网关之类）一起掉线。

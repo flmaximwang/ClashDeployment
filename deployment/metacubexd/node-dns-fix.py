@@ -12,6 +12,18 @@ merge-base.yaml 与 active.yaml 的 hosts 段兜底，校验后热重载。
 3. 健康探测必须同时满足：选择代理未回落到 DIRECT + 经 7890 能通墙外真实目标
    （discord.com / google.com，避免 gstatic 直连放行导致假健康）；
 4. 代理健康且 hosts 已在位时不重载；重载后若选择代理停在 DIRECT 则自动切回。
+
+与 nameserver-policy / 多订阅 / metaxdctl.py sync 的协作说明：
+- hosts 优先级高于 dns.nameserver-policy：若 HOST 对应机场已提供或迁移至官方 DoH
+  （并在本机 merge-base.yaml 中配置了 dns.fake-ip-filter 与 dns.nameserver-policy，
+  注意不要设置 proxy-server-nameserver），旧的失效 hosts 固定 IP 会遮蔽新 DoH 解析结果，
+  需同步清理 hosts 中旧固定项并视情况停用本定时器或调整 HOST。
+- 多订阅场景下，本脚本仅维护单个常量 HOST 的 hosts 兜底；其余订阅入口域名统一通过本机
+  merge-base.yaml 的 dns.nameserver-policy + dns.fake-ip-filter 维护。此外探活基于
+  选择代理的实际出口，只要当前策略组经其他健康订阅可通即不会触发重探。
+- 本脚本与 metaxdctl.py sync 共用 config.lock，二者均以 merge-base.yaml 为运行时骨架真相；
+  本脚本更新 merge-base.yaml（并可能同步 active.yaml 热重载）后，下次 sync 会检测到运行配置
+  已与期望一致，仅对齐控制面 Merge，避免覆盖刚写入的 hosts 或无意义重载。
 """
 from __future__ import annotations
 

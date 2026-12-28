@@ -24,7 +24,7 @@
 一台机器
 ├── 容器 metacubexd-prod            ghcr.io/metacubex/metacubexd-server（默认 :latest，可用 METAXD_IMAGE 覆盖）
 │   ├── 基础配置（可建多个订阅池）     proxy-providers（1~N 家机场）或远程订阅，面板随时切换
-│   └── Merge「自管规则与地区策略」     rules / rule-providers / proxy-groups     ← GitHub
+│   └── Merge「自管规则与地区策略」     merge-base.yaml 运行时设置 + GitHub shared-rules.yaml
 └── /opt/metacubexd-prod
     ├── runtime.env                 CONTROL_TOKEN / CLASH_SECRET / MIHOMO_BIN / TZ（0600）
     ├── deployment.json             airport / merge_id / repo
@@ -74,11 +74,12 @@ proxy-providers:
       interval: 60
 ```
 
-拉取是**内核自己做的**，不是面板的功能，也不存在外部下载脚本。定时器 `sync` 只写规则与策略组，不碰节点。
+拉取是**内核自己做的**，不是面板的功能，也不存在外部下载脚本。定时器 `sync` 只写 Merge（规则、策略组及本机 `merge-base.yaml` 运行时设置），不碰节点。
 
 - 内核按 `interval` 拉 `url`，把结果落到 `path`。删掉那个文件，下次照样重拉。
-- 从订阅里**只取 `proxies` 段**，机场给的 `rules`、`proxy-groups`、`dns` 全部丢弃——这就是「机场只提供节点」的实现方式。
+- 从订阅里**只取 `proxies` 段**，机场给的 `rules`、`proxy-groups`、`dns`（含 `dns.nameserver-policy`）全部丢弃——这就是「机场只提供节点」的实现方式。注意：因此部分机场节点入口 IP 频繁轮换或在 `clash.meta` UA 下省略 `dns.nameserver-policy` 时，必须把各订阅的节点入口域名显式写入宿主本机 `/opt/metacubexd-prod/config/merge-base.yaml` 的 `dns.fake-ip-filter` 与 `dns.nameserver-policy`（指向对应机场官方 DoH），且**严禁设置 `proxy-server-nameserver`**，修改后执行 `metaxdctl.py sync` 即可原子生效。
 - 策略组用 Mihomo 原生的 **`include-all: true`** 动态吸纳当前激活配置中的全部节点（不论它包含 1 家还是 N 家 `proxy-providers`，也不挑 provider 名字，甚至直接导入普通远程订阅也兼容）。节点换了、切池了，组的成员自动跟着换，规则配置一个字都不用改。
+- 部分订阅服务端 nginx 会对云服务器直连 IP 返回 `HTTP 403`，配置 `proxy: DIRECT` 会导致缓存冻结不更新；可将受拦截订阅改为 `proxy: 选择代理`，同时务必保留至少一条可直连拉取的订阅使用 `proxy: DIRECT` 作为启动兜底（见 `deployment/metacubexd/providers.example.yaml`）。
 - 面板 `/providers/proxies` 里各 HTTP provider 的 `vehicleType` 是 `HTTP`、`updatedAt` 是最后拉取时间；其余条目是策略组，`vehicleType` 显示 `Compatible`。
 
 不必等 6 小时就能刷新：
@@ -100,7 +101,7 @@ curl -X PUT http://127.0.0.1:9090/providers/proxies/<name> \
 **切换方式**：在 MetaCubeXD「配置文件」页直接点选目标池激活即可，不需要碰命令行：
 - MetaCubeXD 自动把你选中的池与唯一的 Merge（`自管规则与地区策略`）合成并重载 Mihomo。
 - 如果多个池里都用到了同一家机场，把它们的 `path` 写成相同路径（如 `./renzhe.yaml`）即可共享缓存。
-- 每小时的 `metaxdctl.py sync` 只同步 GitHub 覆写，**永远尊重你在面板里当前激活的那个池，不会切走**。
+- 每小时的 `metaxdctl.py sync` 只同步 Merge（本机 `merge-base.yaml` + GitHub `shared-rules.yaml`），**永远尊重你在面板里当前激活的那个池，不会切走**。
 
 ## 装机
 
@@ -127,7 +128,7 @@ install 做的事，按顺序：
 1. 建目录，权限 0700。
 2. 拷二进制与 geo 数据进 `data/`。
 3. 生成 `runtime.env`（`CONTROL_TOKEN` 随机 36 字节，`CLASH_SECRET` 用你给的 secret）。
-4. **取 GitHub 当前 main 的 commit SHA，按 SHA 读 `shared-rules.yaml`**，拼成候选 Merge；拉不到就用仓库里带的快照，保证离线也能装。
+4. **取 GitHub 当前 main 的 commit SHA，按 SHA 读 `shared-rules.yaml`**，与本机 `merge-base.yaml` 拼成候选 Merge；拉不到就用仓库里带的快照，保证离线也能装。
 5. `mihomo -t` 校验候选配置。容器还没起时用宿主机二进制的 `-d data` 就地校验（所以 geo 数据必须一起拷）。
 6. 起容器，等 control API 返回 200（新实例的 profile 列表就是空数组，不能拿真值判断）。
 7. 写入 Merge 与基础配置，激活基础配置，等 provider 拉到节点。
@@ -136,14 +137,15 @@ install 做的事，按顺序：
 
 ## 同步：只收敛，不打补丁
 
-`sync` 的期望状态永远等于 `merge-base.yaml` 加 GitHub 上那份 `shared-rules.yaml`，没有增量修改这条路。
+`sync` 的期望状态永远等于本机 `merge-base.yaml` 加 GitHub 上那份 `shared-rules.yaml`，没有增量修改这条路。
 
 1. 取 GitHub main 的 SHA，按 SHA 读文件（避免读到新旧混杂的半套内容），跑 `check_shared`。
-2. 比对 Merge、运行配置、GitHub 三者在这三个键上是否一致。一致就只做不花流量的验收，打印「无需写入」返回。
-3. 不一致才往下走：`mihomo -t` 校验完整候选 → 把当前 Merge 存成 `merge-before-last-sync.yaml` → 记下手动选择 → 写 Merge → 确认激活配置没被别人改过 → 重新激活 → 回读三个键 → 拉节点 → 完整验收 → 恢复手动选择。
-4. 任一步抛出异常，回滚到 `merge-before-last-sync.yaml` 并重新激活，然后才把错误抛出去。
+2. 获取 `config.lock` 后读取本机 `merge-base.yaml` 合成 `expected_merge`，比对控制面 Merge、运行配置 `active.yaml` 与 `expected_merge` 在**全部键**（含 `rules` / `rule-providers` / `proxy-groups` 及 `dns`、`hosts` 等本机运行时键）上是否一致。完全一致则只做不花流量的验收，打印「无需写入」返回。
+3. 若仅控制面 Merge 滞后、运行配置已与 `expected_merge` 一致（例如 `node-dns-fix.py` 刚同步更新了 `merge-base.yaml` 与 `active.yaml` 并热重载），则校验并仅对齐控制面 Merge，不触发无意义重载。
+4. 若运行配置存在漂移才走完整激活流程：`mihomo -t` 校验完整候选 → 把当前 Merge 存成 `merge-before-last-sync.yaml` → 记下手动选择 → 写 Merge → 确认激活配置没被别人改过 → 重新激活 → 回读校验全部期望键 → 拉节点 → 完整验收 → 恢复手动选择。
+5. 任一步抛出异常，回滚到 `merge-before-last-sync.yaml`（若触发了激活则重新激活），然后才把错误抛出去。
 
-即：**规则是仓库的唯一真相，本机的节点与选择不被覆盖。**
+即：**规则由仓库唯一决定，本机运行时参数（含 `dns`、`hosts`）由 `merge-base.yaml` 决定，本机的节点池与选择不被覆盖。**
 
 `rollback` 是手动版的第 4 步：把 Merge 退回上次同步前的快照，重新激活并验收。
 
@@ -171,7 +173,7 @@ sudo python3 deployment/metacubexd/metaxdctl.py update
 
 `verify()` 不只看接口返回码，它检查的是行为：
 
-- Merge 与运行配置的三个键逐段相等。
+- Merge 与运行配置在期望 Merge 的全部键上逐段相等（含 `dns`、`hosts` 等本机运行时键）。
 - 当前激活的订阅池至少提供一个可用的 `proxy-providers` 或内联 `proxies`。
 - 每个地区组和手动选择组的成员都是当前激活订阅池节点并集或显式子组的子集。
 - 地区组是 `select`，其自动子组是 `URLTest`。
@@ -199,9 +201,9 @@ ExecStart=/usr/bin/python3 {{ROOT}}/scripts/metaxdctl.py sync
 | 想改什么 | 改哪里 | 怎么生效 |
 | --- | --- | --- |
 | 规则、规则集、策略组 | GitHub 仓库的 `shared-rules.yaml` | 等定时器，或手动 `sync` |
-| DNS、sniffer、TUN、CORS 等运行时设置 | 本机 `config/merge-base.yaml` | 跑一次 `install --force`，或改 Merge 后重新激活 |
+| DNS（含 `nameserver-policy` / `fake-ip-filter`）、`hosts`、sniffer、TUN、CORS 等运行时设置 | 本机 `/opt/metacubexd-prod/config/merge-base.yaml` | 直接跑 `metaxdctl.py sync`（自动校验、备份、写入、激活并支持失败回滚） |
 | 换机场 | `install --force --airport-url ...` | 重装基础配置，Merge 与选择保留 |
-| 立刻刷新节点 | 面板 provider 页，或 `PUT /providers/proxies/active` | 内核重拉订阅，`interval` 只决定自动周期 |
+| 立刻刷新节点 | 面板 provider 页，或 `PUT /providers/proxies/<name>` | 内核重拉订阅，`interval` 只决定自动周期 |
 | 更新 MetaCubeXD 镜像 | 不用改仓库：运行 `metaxdctl.py update` | 拉取配置镜像（默认 `latest`），无变化跳过，失败回滚 |
 | 节点入口域名被解析到死 IP | 不用手改：`node-dns-fix` 定时器自动探测并写 hosts | 每 10 分钟自检，或 `systemctl start node-dns-fix` |
 | 单台机器的节点选择 | 面板 | 立即生效，同步不会覆盖 |
@@ -227,7 +229,7 @@ sudo -E python3 deployment/metacubexd/metaxdctl.py install ... --skip-units
 - 镜像默认跟随 `ghcr.io/metacubex/metacubexd-server:latest`，需要复现或锁定版本时用 `METAXD_IMAGE` 指定标签或 digest；升级靠显式运行 `update`，拉取后比对镜像 ID，健康与内核检查失败会回滚到旧镜像。
 - `mihomo -t` 只校验语法与引用闭包，不校验节点是否可用；节点可用性靠出口探测。
 - 私有仓库必须带 token；纯匿名只能读公开仓库。
-- 同步只覆盖三个键。任何写在这三个键之外的、靠 Merge 层生效的设置，都不在同步范围内。
+- 同步覆盖 `merge-base.yaml | shared-rules.yaml` 的全部键；在面板里手改 Merge 而不改本机 `merge-base.yaml` 会在下次 `sync` 时被收敛回期望状态。策略组建议长期停在 `*-自动` / `故障转移` / `自动选择`，避免固定在单一易失效叶子节点。
 - 面板本身没有「从 GitHub 拉覆写」的能力，这套东西就是在它外面补这一层。
 
 ## 目录

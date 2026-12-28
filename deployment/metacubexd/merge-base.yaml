@@ -35,6 +35,14 @@ sniffer:
   - dlg.io.mi.com
   - +.push.apple.com
 dns:
+  # 重要说明（请在宿主本机 /opt/metacubexd-prod/config/merge-base.yaml 中按实际订阅补齐，勿将真实域名/DoH 提交进仓库）：
+  # 1. mihomo proxy-providers 仅导入 proxies:，会忽略订阅里的 dns.nameserver-policy；
+  #    且部分订阅在 clash.meta UA 下不再返回 dns.nameserver-policy。
+  #    当节点入口 IP 频繁轮换时，仅靠默认公共 DNS 可能返回陈旧/不可达 IP。
+  # 2. 请将各订阅的节点入口域名加入下方 fake-ip-filter 与 nameserver-policy（指向机场官方 DoH），
+  #    修改本机 merge-base.yaml 后直接运行 `metaxdctl.py sync` 即可校验并原子生效。
+  # 3. 严禁设置 proxy-server-nameserver（会绕过 nameserver-policy，破坏按入口域名分流到官方 DoH 的机制）。
+  # 4. hosts 优先级高于 nameserver-policy：机场迁移官方 DoH 后，若本机 hosts 留有旧固定 IP，需同步清理或更新。
   enable: true
   listen: 0.0.0.0:1053
   ipv6: false
@@ -47,6 +55,9 @@ dns:
   - https://dns.alidns.com/dns-query
   - https://doh.pub/dns-query
   - 223.5.5.5
+  # nameserver-policy:
+  #   '+.node-entry.provider-a.example.com': 'https://doh.provider-a.example.com/dns-query'
+  #   '+.node-entry.provider-b.example.com': 'https://doh.provider-b.example.com/dns-query'
   fake-ip-filter:
   - '*.lan'
   - '*.local'
@@ -54,6 +65,8 @@ dns:
   - +.tailscale.com
   - +.tailscale.io
   - +.ts.net
+  # - '+.node-entry.provider-a.example.com'
+  # - '+.node-entry.provider-b.example.com'
 tun:
   enable: false
   stack: mips

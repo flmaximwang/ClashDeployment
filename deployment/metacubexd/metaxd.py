@@ -5,9 +5,9 @@
 和容器内的 mihomo 校验能力，避免每个脚本各自拼一套请求与解析。
 
 设计约束（见 docs/architecture.md）：
-1. 覆写（Merge）只由仓库里的 shared-rules.yaml 决定，脚本只做收敛，不做增量补丁；
+1. 覆写（Merge）由本机 merge-base.yaml 与仓库里的 shared-rules.yaml 合成，脚本只做收敛，不做增量补丁；
 2. 任何写操作前必须先用容器内的 mihomo -t 校验完整候选配置；
-3. 写操作失败必须回滚到写入前的 Merge 并重新激活，不允许留下半套配置。
+3. 写操作失败必须回滚到写入前的 Merge；若触发过激活则重新激活，不允许留下半套配置。
 """
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ API_PORT = int(os.environ.get('METAXD_API_PORT', '9090'))
 PROXY_PORT = int(os.environ.get('METAXD_PROXY_PORT', '7890'))
 DNS_PORT = int(os.environ.get('METAXD_DNS_PORT', '1053'))
 
-# Merge 只负责这三段，其余运行时设置留在 merge-base.yaml，节点与选择留在各机器。
+# 仓库 shared-rules.yaml 只允许这三段；完整 Merge 再由本机 merge-base.yaml 补齐运行时设置。
 MERGE_KEYS = ('rules', 'rule-providers', 'proxy-groups')
 CONFIG_LOCK_NAME = 'config.lock'
 LOCK_TIMEOUT = 300
@@ -330,7 +330,7 @@ def verify(candidate: dict, traffic=True) -> dict:
     wait_for(lambda: clash('/version'), '内核 API 不可用')
     active = active_profile()
     actual = running_config()
-    for key in MERGE_KEYS:
+    for key in dict.fromkeys((*MERGE_KEYS, *candidate)):
         if actual.get(key) != candidate.get(key):
             raise RuntimeError(f'{key} 与期望不一致')
 
