@@ -51,6 +51,9 @@ dns:
   - '*.lan'
   - '*.local'
   - +.tencentyun.com
+  - +.tailscale.com
+  - +.tailscale.io
+  - +.ts.net
 tun:
   enable: false
   stack: mips

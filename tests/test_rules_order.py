@@ -29,6 +29,38 @@ STASH_GITHUB_RULES = (
     'DOMAIN-SUFFIX,ghcr.io,Github',
 )
 
+TAILSCALE_COMMON_RULES = (
+    'DOMAIN,controlplane.tailscale.com,Tailscale',
+    'DOMAIN-SUFFIX,tailscale.com,Tailscale',
+    'DOMAIN-SUFFIX,tailscale.io,DIRECT',
+    'DST-PORT,41641,DIRECT',
+    'DST-PORT,3478,DIRECT',
+    'DST-PORT,33445,DIRECT',
+)
+
+TAILSCALE_MIHOMO_ONLY_RULES = (
+    'DOMAIN-SUFFIX,ts.net,DIRECT',
+    'IP-CIDR,100.64.0.0/10,DIRECT,no-resolve',
+    'IP-CIDR6,fd7a:115c:a1e0::/48,DIRECT,no-resolve',
+)
+
+STASH_REGIONAL_DYNAMIC_GROUPS = (
+    '🇭🇰香港节点-自动',
+    '🇭🇰香港节点',
+    '🏝️台湾节点-自动',
+    '🏝️台湾节点',
+    '🇸🇬新加坡节点-自动',
+    '🇸🇬新加坡节点',
+    '🇯🇵日本节点-自动',
+    '🇯🇵日本节点',
+    '🇺🇸美国节点-自动',
+    '🇺🇸美国节点',
+    '🇰🇷韩国节点-自动',
+    '🇰🇷韩国节点',
+    '🇬🇧英国节点-自动',
+    '🇬🇧英国节点',
+)
+
 
 def _extract_verge_rules(js_path: Path) -> list[str]:
     text = js_path.read_text(encoding='utf-8')
@@ -105,6 +137,90 @@ class TestRuleOrdering(unittest.TestCase):
                 first_cdn_idx,
                 f'Stash 中 {github_rule} 必须早于 StaticResources / CDN 规则',
             )
+
+    def test_stash_excludes_tailscale_and_custom_nodes(self) -> None:
+        stash_path = ROOT / 'overrides' / 'stash' / 'overrides' / 'General.stoverride'
+        groups = {g['name']: g for g in load_yaml(stash_path.read_text(encoding='utf-8'))['proxy-groups']}
+
+        expected_filter = '^(?:[^c]|c[^u]|cu[^s]|cus[^t]|cust[^o]|custo[^m]).*[^A-Z-]'
+        for name in ('手动选择', '自动选择'):
+            self.assertEqual(groups[name].get('filter'), expected_filter)
+
+        for name in ('手动选择', '自动选择', *STASH_REGIONAL_DYNAMIC_GROUPS):
+            group = groups[name]
+            exclude_filter = group.get('exclude-filter')
+            self.assertIsNotNone(exclude_filter, f'{name} 缺少 exclude-filter')
+            pattern = re.compile(exclude_filter)
+            for excluded in ('自定义|Tailscale', 'custom-ts-iphone', 'custom-ts-macos', 'CUSTOM-test'):
+                self.assertIsNotNone(
+                    pattern.search(excluded),
+                    f'{name} 的 exclude-filter 未排除 {excluded!r}',
+                )
+            for kept in ('香港 01', '🇺🇸US-01', '🇭🇰香港节点-自动', '🇸🇬新加坡节点-自动'):
+                self.assertIsNone(
+                    pattern.search(kept),
+                    f'{name} 的 exclude-filter 误排除了 {kept!r}',
+                )
+            self.assertEqual(group.get('exclude-type'), 'tailscale', f'{name} 应设置 exclude-type: tailscale')
+
+    def test_tailscale_group_defined_with_direct_first(self) -> None:
+        stash_path = ROOT / 'overrides' / 'stash' / 'overrides' / 'General.stoverride'
+        shared_path = ROOT / 'deployment' / 'metacubexd' / 'shared-rules.yaml'
+
+        stash_groups = {g['name']: g for g in load_yaml(stash_path.read_text(encoding='utf-8'))['proxy-groups']}
+        mihomo_groups = {g['name']: g for g in load_yaml(shared_path.read_text(encoding='utf-8'))['proxy-groups']}
+
+        self.assertIn('Tailscale', stash_groups)
+        self.assertEqual(stash_groups['Tailscale']['type'], 'select')
+        self.assertEqual(
+            stash_groups['Tailscale']['proxies'],
+            ['DIRECT', '通用节点', '🇭🇰香港节点', '🇸🇬新加坡节点', '🇯🇵日本节点', '🇺🇸美国节点', '手动选择'],
+        )
+
+        self.assertIn('Tailscale', mihomo_groups)
+        self.assertEqual(mihomo_groups['Tailscale']['type'], 'select')
+        self.assertEqual(
+            mihomo_groups['Tailscale']['proxies'],
+            ['DIRECT', '选择代理', '香港节点', '新加坡节点', '日本节点', '美国节点', '手动选择'],
+        )
+        self.assertIn('Tailscale', mihomo_groups['GLOBAL']['proxies'])
+
+    def test_tailscale_rules_order_and_platform_split(self) -> None:
+        shared_path = ROOT / 'deployment' / 'metacubexd' / 'shared-rules.yaml'
+        verge_path = ROOT / 'overrides' / 'clash-verge-rev' / 'global-override.js'
+        stash_path = ROOT / 'overrides' / 'stash' / 'overrides' / 'General.stoverride'
+
+        mihomo_rules = load_yaml(shared_path.read_text(encoding='utf-8'))['rules']
+        verge_rules = _extract_verge_rules(verge_path)
+        stash_rules = load_yaml(stash_path.read_text(encoding='utf-8'))['rules']
+
+        for label, rules, gfw_rule in (
+            ('Mihomo', mihomo_rules, 'RULE-SET,GFWList,选择代理'),
+            ('Verge', verge_rules, 'RULE-SET,GFWList,选择代理'),
+            ('Stash', stash_rules, 'RULE-SET,GFWList,通用节点'),
+        ):
+            earliest_later_idx = min(
+                rules.index(later) for later in (*STATIC_CDN_RULES, gfw_rule)
+            )
+            for ts_rule in TAILSCALE_COMMON_RULES:
+                self.assertEqual(rules.count(ts_rule), 1, f'{label} 缺少或重复规则：{ts_rule}')
+                self.assertLess(
+                    rules.index(ts_rule),
+                    earliest_later_idx,
+                    f'{label} 中 {ts_rule} 必须早于 StaticResources / AdditionalCDNResources / GFWList',
+                )
+
+        # tailnet 内网路由在 Stash 由设备独立覆写承接，不在 General.stoverride 中
+        for rule in TAILSCALE_MIHOMO_ONLY_RULES:
+            self.assertNotIn(rule, stash_rules, f'Stash General.stoverride 不应包含每设备规则：{rule}')
+            self.assertEqual(mihomo_rules.count(rule), 1, f'Mihomo 缺少规则：{rule}')
+            self.assertEqual(verge_rules.count(rule), 1, f'Verge 缺少规则：{rule}')
+
+        # 校验 Mihomo merge-base.yaml 的 fake-ip-filter 放行 Tailscale 域名
+        merge_base = load_yaml((ROOT / 'deployment' / 'metacubexd' / 'merge-base.yaml').read_text(encoding='utf-8'))
+        fake_ip_filter = merge_base['dns']['fake-ip-filter']
+        for domain in ('+.tailscale.com', '+.tailscale.io', '+.ts.net'):
+            self.assertIn(domain, fake_ip_filter)
 
 
 if __name__ == '__main__':

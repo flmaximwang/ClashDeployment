@@ -1,0 +1,15 @@
+- section: Tailscale 控制面与 DERP（三端共用）
+  items:
+  - DOMAIN,controlplane.tailscale.com,Tailscale
+  - DOMAIN-SUFFIX,tailscale.com,Tailscale
+  - DOMAIN-SUFFIX,tailscale.io,DIRECT
+  - DST-PORT,41641,DIRECT
+  - DST-PORT,3478,DIRECT
+  - DST-PORT,33445,DIRECT
+- section: Tailscale Tailnet 内网直连（Mihomo）
+  targets:
+  - mihomo
+  items:
+  - DOMAIN-SUFFIX,ts.net,DIRECT
+  - IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
+  - IP-CIDR6,fd7a:115c:a1e0::/48,DIRECT,no-resolve

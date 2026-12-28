@@ -7,19 +7,19 @@
 与服务端方案类似，这套覆写解决「换机场不想重写规则」的问题，遵循四条约定：
 
 1. **订阅无关**：不引用任何机场自带策略组名，全部策略组通过 `include-all: true` + `filter` 按节点名地区关键字现场生成。
-2. **完全接管机场策略与规则**：`General.stoverride`（v3.4.2）使用 `proxy-groups: #!replace` 与 `rules: #!replace` 清除订阅自带的策略组与规则，并以 `MATCH,通用节点` 兜底；因此多覆写同时启用时，**`General.stoverride` 必须排在列表首位**，让后续覆写（如 `Tailscale-*`、`ClaudeCode`）在其基础上叠加节点与前插规则。
+2. **完全接管机场策略与规则**：`General.stoverride`（v3.5.0）使用 `proxy-groups: #!replace` 与 `rules: #!replace` 清除订阅自带的策略组与规则，并以 `MATCH,通用节点` 兜底；因此多覆写同时启用时，**`General.stoverride` 必须排在列表首位**，让后续覆写（如 `Tailscale-*`、`ClaudeCode`）在其基础上叠加节点与前插规则。
 3. **统一策略组命名与 Stash 兼容规则集**：
    - 通用出口：`通用节点`（select，可选 `自动选择` / `手动选择` / 各地区组）、`自动选择`（url-test）、`手动选择`（select，可选各地区自动子组或具体节点）；
    - 地区组：`🇭🇰香港节点`、`🏝️台湾节点`、`🇯🇵日本节点`、`🇸🇬新加坡节点`、`🇺🇸美国节点`、`🇰🇷韩国节点`、`🇬🇧英国节点`（`select`，可切到隐藏的 `*-自动` 测速子组或手动节点）；
-   - 特殊策略组：对齐 `deployment/metacubexd/shared-rules.yaml` 体系，包含 `Google AI`（不含香港，默认美国）、`反VPN直连`（签证预约 / 移民政务 / 强风控站点，默认 `DIRECT`）、`学术服务`（学术出版 / 文献库，默认走 `通用节点`，可整体切 `DIRECT`）、`AI 服务（国际）`、`AI 服务（大陆）`、`静态资源`、`苹果服务`、`谷歌服务`、`微软服务`、`Github`、`哔哩哔哩`、`巴哈姆特`、`Youtube`、`Netflix`、`TikTok`、`Telegram`、`Twitter`、`广告拦截`；将 Mihomo 专用的 `GEOSITE` 与 `.mrs` 替换为显式规则及 Stash 兼容的 `text`/`yaml` `rule-providers`；
-   - 自建节点统一用 `custom-` 前缀，自动被 `自动选择` / `手动选择` 等动态组排除，避免链式代理或控制面拨号回环。
+   - 特殊策略组：对齐 `deployment/metacubexd/shared-rules.yaml` 体系，包含 `Google AI`（不含香港，默认美国）、`反VPN直连`（签证预约 / 移民政务 / 强风控站点，默认 `DIRECT`）、`Tailscale`（Tailscale 控制面分流，默认 `DIRECT`，可按需切到代理）、`学术服务`（学术出版 / 文献库，默认走 `通用节点`，可整体切 `DIRECT`）、`AI 服务（国际）`、`AI 服务（大陆）`、`静态资源`、`苹果服务`、`谷歌服务`、`微软服务`、`Github`、`哔哩哔哩`、`巴哈姆特`、`Youtube`、`Netflix`、`TikTok`、`Telegram`、`Twitter`、`广告拦截`；将 Mihomo 专用的 `GEOSITE` 与 `.mrs` 替换为显式规则及 Stash 兼容的 `text`/`yaml` `rule-providers`；
+   - 自建节点与内置 Tailscale 节点隔离：`自动选择`、`手动选择` 及各地区动态组均已配置 `exclude-filter: (?i)^(custom-|自定义\|)` 与 `exclude-type: tailscale`（Stash 5.1+ 支持），自动排除 `custom-*`、`自定义|Tailscale` 及任意 `type: tailscale` 节点，避免链式代理或控制面拨号回环；已注册的 `自定义|Tailscale` 等节点**无需改名**，可保持原设备身份。
 4. **凭据不入库**：含真实密码、中转 IP 或 Tailscale `auth-key` 的覆写只提交脱敏模板（`*.example.stoverride`），本地真实文件由 `.gitignore` 排除。
 
 ## 文件清单与启用矩阵
 
 | 文件 | 用途 | macOS | iOS | 说明 |
 | --- | --- | :---: | :---: | --- |
-| `overrides/General.stoverride` | 核心全接管分流 + 地区组 + 18 个特殊策略组 | 启用（置顶） | 启用（置顶） | 订阅无关，`#!replace` 清除机场自带组与规则 |
+| `overrides/General.stoverride` | 核心全接管分流 + 地区组 + 19 个特殊策略组 | 启用（置顶） | 启用（置顶） | 订阅无关，`#!replace` 清除机场自带组与规则 |
 | `overrides/Tailscale-MacOS.example.stoverride` | macOS 内置 Tailscale 节点 + 控制面/DNS 规则（仅出站） | 按模板生成 | 关闭 | 复制为 `Tailscale-MacOS.stoverride` 并填 Mac 专用 `auth-key` |
 | `overrides/Tailscale-iOS.example.stoverride` | iOS 内置 Tailscale 节点 + 控制面/DNS 规则（仅出站） | 关闭 | 按模板生成 | 复制为 `Tailscale-iOS.stoverride` 并填 iOS 专用 `auth-key` |
 | `overrides/ClaudeCode.example.stoverride` | Claude / Stripe 链式长效出口模板 | 按模板生成 | 按模板生成 | 复制为 `ClaudeCode.stoverride` 并填节点凭据 |
@@ -72,7 +72,7 @@
    - 关闭再重新打开一次 Stash **增强模式（TUN）**，使系统重新下发 `utun` 路由表。
 
 5. **验收**
-   - **策略组**：在 Stash 策略页确认仅显示 28 个可见自管策略组（另有 7 个隐藏自动子组）、无机场残留组，`Google AI` 默认选中 `🇺🇸美国节点`，`反VPN直连` 默认选中 `DIRECT`，`学术服务` 默认选中 `通用节点`。
+   - **策略组**：在 Stash 策略页确认仅显示 29 个可见自管策略组（另有 7 个隐藏自动子组）、无机场残留组，`Google AI` 默认选中 `🇺🇸美国节点`，`反VPN直连` 与 `Tailscale` 默认选中 `DIRECT`，`学术服务` 默认选中 `通用节点`。
    - **Tailscale 裸 IP 与 MagicDNS**（macOS 终端）：
      ```bash
      # 应看到 interface: utun*（而非物理网卡 en*）

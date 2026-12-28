@@ -6,8 +6,8 @@ name: 通用分流
 desc: |-
   适用于 Mihomo / MetaCubeXD / Clash Verge Rev / Stash 等客户端的代理规则, 使用时完全覆盖机场原始规则, 确保跨机场使用的一致性.
 author: flmaximwang@icloud.com
-date: '2026-12-22'
-version: 3.4.2
+date: '2026-12-28'
+version: 3.5.0
 
 rule-providers:
   StaticResources:
@@ -70,6 +70,8 @@ proxy-groups: #!replace
   include-all: true
   type: select
   filter: ^(?:[^c]|c[^u]|cu[^s]|cus[^t]|cust[^o]|custo[^m]).*[^A-Z-]
+  exclude-filter: (?i)^(custom-|自定义\|)
+  exclude-type: tailscale
   proxies:
   - 🇭🇰香港节点-自动
   - 🏝️台湾节点-自动
@@ -82,6 +84,8 @@ proxy-groups: #!replace
   include-all: true
   type: url-test
   filter: ^(?:[^c]|c[^u]|cu[^s]|cus[^t]|cust[^o]|custo[^m]).*[^A-Z-]
+  exclude-filter: (?i)^(custom-|自定义\|)
+  exclude-type: tailscale
   interval: 300
   tolerance: 50
   lazy: false
@@ -90,12 +94,16 @@ proxy-groups: #!replace
   include-all: true
   type: url-test
   filter: (?i)(香港|🇭🇰|\bHK\b|Hong\s?Kong)
+  exclude-filter: (?i)^(custom-|自定义\|)
+  exclude-type: tailscale
   interval: 300
   tolerance: 50
 - name: 🇭🇰香港节点
   include-all: true
   type: select
   filter: (?i)(香港|🇭🇰|\bHK\b|Hong\s?Kong)
+  exclude-filter: (?i)^(custom-|自定义\|)
+  exclude-type: tailscale
   proxies:
   - 🇭🇰香港节点-自动
 - name: 🏝️台湾节点-自动
@@ -103,12 +111,16 @@ proxy-groups: #!replace
   include-all: true
   type: url-test
   filter: (?i)(台湾|臺灣|台北|🇹🇼|\bTW\b|Taiwan)
+  exclude-filter: (?i)^(custom-|自定义\|)
+  exclude-type: tailscale
   interval: 300
   tolerance: 50
 - name: 🏝️台湾节点
   include-all: true
   type: select
   filter: (?i)(台湾|臺灣|台北|🇹🇼|\bTW\b|Taiwan)
+  exclude-filter: (?i)^(custom-|自定义\|)
+  exclude-type: tailscale
   proxies:
   - 🏝️台湾节点-自动
 - name: 🇯🇵日本节点-自动
@@ -116,12 +128,16 @@ proxy-groups: #!replace
   include-all: true
   type: url-test
   filter: (?i)(日本|东京|東京|大阪|🇯🇵|\bJP\b|Japan)
+  exclude-filter: (?i)^(custom-|自定义\|)
+  exclude-type: tailscale
   interval: 300
   tolerance: 50
 - name: 🇯🇵日本节点
   include-all: true
   type: select
   filter: (?i)(日本|东京|東京|大阪|🇯🇵|\bJP\b|Japan)
+  exclude-filter: (?i)^(custom-|自定义\|)
+  exclude-type: tailscale
   proxies:
   - 🇯🇵日本节点-自动
 - name: 🇸🇬新加坡节点-自动
@@ -129,12 +145,16 @@ proxy-groups: #!replace
   include-all: true
   type: url-test
   filter: (?i)(新加坡|狮城|獅城|🇸🇬|\bSG\b|Singapore)
+  exclude-filter: (?i)^(custom-|自定义\|)
+  exclude-type: tailscale
   interval: 300
   tolerance: 50
 - name: 🇸🇬新加坡节点
   include-all: true
   type: select
   filter: (?i)(新加坡|狮城|獅城|🇸🇬|\bSG\b|Singapore)
+  exclude-filter: (?i)^(custom-|自定义\|)
+  exclude-type: tailscale
   proxies:
   - 🇸🇬新加坡节点-自动
 - name: 🇺🇸美国节点-自动
@@ -142,12 +162,16 @@ proxy-groups: #!replace
   include-all: true
   type: url-test
   filter: (?i)(美国|美國|洛杉矶|洛杉磯|圣何塞|聖何塞|西雅图|🇺🇸|\bUS\b|\bUSA\b|United\s?States|America)
+  exclude-filter: (?i)^(custom-|自定义\|)
+  exclude-type: tailscale
   interval: 300
   tolerance: 50
 - name: 🇺🇸美国节点
   include-all: true
   type: select
   filter: (?i)(美国|美國|洛杉矶|洛杉磯|圣何塞|聖何塞|西雅图|🇺🇸|\bUS\b|\bUSA\b|United\s?States|America)
+  exclude-filter: (?i)^(custom-|自定义\|)
+  exclude-type: tailscale
   proxies:
   - 🇺🇸美国节点-自动
 - name: 🇰🇷韩国节点-自动
@@ -155,12 +179,16 @@ proxy-groups: #!replace
   include-all: true
   type: url-test
   filter: (?i)(韩国|韓國|首尔|首爾|🇰🇷|\bKR\b|Korea)
+  exclude-filter: (?i)^(custom-|自定义\|)
+  exclude-type: tailscale
   interval: 300
   tolerance: 50
 - name: 🇰🇷韩国节点
   include-all: true
   type: select
   filter: (?i)(韩国|韓國|首尔|首爾|🇰🇷|\bKR\b|Korea)
+  exclude-filter: (?i)^(custom-|自定义\|)
+  exclude-type: tailscale
   proxies:
   - 🇰🇷韩国节点-自动
 - name: 🇬🇧英国节点-自动
@@ -168,12 +196,16 @@ proxy-groups: #!replace
   include-all: true
   type: url-test
   filter: (?i)(英国|英國|伦敦|倫敦|🇬🇧|\bUK\b|\bGB\b|United\s?Kingdom|Britain)
+  exclude-filter: (?i)^(custom-|自定义\|)
+  exclude-type: tailscale
   interval: 300
   tolerance: 50
 - name: 🇬🇧英国节点
   include-all: true
   type: select
   filter: (?i)(英国|英國|伦敦|倫敦|🇬🇧|\bUK\b|\bGB\b|United\s?Kingdom|Britain)
+  exclude-filter: (?i)^(custom-|自定义\|)
+  exclude-type: tailscale
   proxies:
   - 🇬🇧英国节点-自动
 - name: Google AI
@@ -198,6 +230,16 @@ proxy-groups: #!replace
   - 🇸🇬新加坡节点
   - 🏝️台湾节点
   - 🇭🇰香港节点
+  - 手动选择
+- name: Tailscale
+  type: select
+  proxies:
+  - DIRECT
+  - 通用节点
+  - 🇭🇰香港节点
+  - 🇸🇬新加坡节点
+  - 🇯🇵日本节点
+  - 🇺🇸美国节点
   - 手动选择
 - name: 学术服务
   type: select
@@ -407,6 +449,12 @@ rules: #!replace
 - DOMAIN-SUFFIX,mmstat.com,广告拦截
 - DOMAIN-SUFFIX,ping0.cc,广告拦截
 - DOMAIN-SUFFIX,vungle.com,广告拦截
+- DOMAIN,controlplane.tailscale.com,Tailscale
+- DOMAIN-SUFFIX,tailscale.com,Tailscale
+- DOMAIN-SUFFIX,tailscale.io,DIRECT
+- DST-PORT,41641,DIRECT
+- DST-PORT,3478,DIRECT
+- DST-PORT,33445,DIRECT
 - DOMAIN-SUFFIX,vfsglobal.com,反VPN直连
 - DOMAIN-SUFFIX,vfsglobal.cn,反VPN直连
 - DOMAIN-SUFFIX,vfsglobal.com.cn,反VPN直连

@@ -6,20 +6,24 @@ name: 'Tailscale-iOS'
 desc: |-
   iOS 独立使用的 Stash 内置 Tailscale 覆写（仅出站）：
   · 内置节点 custom-ts-iphone 接管 ts.net 与 100.64.0.0/10；
-  · 控制面 / DERP 走「自动选择」；
+  · 控制面走「Tailscale」策略组（默认 DIRECT，可在策略页按需切换代理）；
   · 其余私网与本地地址 DIRECT，ts.net DNS 交 MagicDNS (100.100.100.100)。
 author: 'Hermes'
-date: '2026-12-06'
-version: '3.0.0'
+date: '2026-12-28'
+version: '3.1.0'
 
 proxies:
-  # custom- 前缀：会被 General.stoverride 的 filter 排除，避免控制连接被选回自己
+  # custom- 前缀（及 General.stoverride 的 exclude-filter / exclude-type: tailscale）均会排除此节点，避免控制连接回环
   - name: custom-ts-iphone
     type: tailscale
     auth-key: tskey-auth-«your-ios-tailscale-auth-key»
     # hostname: iphone-stash
     auto-route-disabled: false
     benchmark-disabled: true
+    # 可选：若需控制面/DERP 经指定策略组拨号可配置 dialer-proxy；
+    # 留空默认直连（更易直连国内自建 DERP）；若启用 dialer-proxy 且希望 P2P UDP 直连，需同步设置 direct-peer-udp: true
+    # dialer-proxy: Tailscale
+    # direct-peer-udp: true
 
 rules:
   # ===== tailnet 流量走内置节点 =====
@@ -27,10 +31,13 @@ rules:
   - "IP-CIDR,100.64.0.0/10,custom-ts-iphone,no-resolve"
   - "IP-CIDR6,fd7a:115c:a1e0::/48,custom-ts-iphone,no-resolve"
   # ===== 控制面 / DERP =====
-  - "DOMAIN-SUFFIX,tailscale.com,自动选择"
+  - "DOMAIN-SUFFIX,tailscale.com,Tailscale"
   - "DOMAIN-SUFFIX,tailscale.io,DIRECT"
   - "DST-PORT,41641,DIRECT"
   - "DST-PORT,3478,DIRECT"
+  - "DST-PORT,33445,DIRECT"
+  # 如部署了自建 DERP，可取消注释并填入节点公网 IP 确保直连：
+  # - "IP-CIDR,<self-hosted-derp-ip>/32,DIRECT,no-resolve"
   # ===== 其余私网 / 本机：DIRECT =====
   - "IP-CIDR,10.0.0.0/8,DIRECT,no-resolve"
   - "IP-CIDR,172.16.0.0/12,DIRECT,no-resolve"

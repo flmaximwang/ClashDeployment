@@ -129,6 +129,15 @@ rules:
 - DOMAIN-SUFFIX,mmstat.com,广告拦截
 - DOMAIN-SUFFIX,ping0.cc,广告拦截
 - DOMAIN-SUFFIX,vungle.com,广告拦截
+- DOMAIN,controlplane.tailscale.com,Tailscale
+- DOMAIN-SUFFIX,tailscale.com,Tailscale
+- DOMAIN-SUFFIX,tailscale.io,DIRECT
+- DST-PORT,41641,DIRECT
+- DST-PORT,3478,DIRECT
+- DST-PORT,33445,DIRECT
+- DOMAIN-SUFFIX,ts.net,DIRECT
+- IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
+- IP-CIDR6,fd7a:115c:a1e0::/48,DIRECT,no-resolve
 - DOMAIN-SUFFIX,vfsglobal.com,反VPN直连
 - DOMAIN-SUFFIX,vfsglobal.cn,反VPN直连
 - DOMAIN-SUFFIX,vfsglobal.com.cn,反VPN直连
@@ -863,6 +872,17 @@ proxy-groups:
   - 台湾节点
   - 香港节点
   - 手动选择
+- name: Tailscale
+  icon: https://cdn.jsdelivr.net/gh/shindgewongxj/WHATSINStash@master/icon/tailscale.png
+  type: select
+  proxies:
+  - DIRECT
+  - 选择代理
+  - 香港节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
+  - 手动选择
 - name: 学术服务
   icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Bookpedia.png
   type: select
@@ -1260,6 +1280,7 @@ proxy-groups:
   - AI 服务（国际）
   - Google AI
   - 反VPN直连
+  - Tailscale
   - 学术服务
   - AI 服务（大陆）
   - 加密货币

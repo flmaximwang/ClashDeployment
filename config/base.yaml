@@ -8,8 +8,8 @@
 meta:
   name: 通用分流
   author: flmaximwang@icloud.com
-  date: '2026-12-22'
-  version: 3.4.2
+  date: '2026-12-28'
+  version: 3.5.0
   desc: "适用于 Mihomo / MetaCubeXD / Clash Verge Rev / Stash 等客户端的代理规则, 使用时完全覆盖机场原始规则, 确保跨机场使用的一致性."
 target_mappings:
   stash:
@@ -49,6 +49,7 @@ target_mappings:
       - 🇬🇧英国节点
       - Google AI
       - 反VPN直连
+      - Tailscale
       - 学术服务
       - AI 服务（国际）
       - AI 服务（大陆）
@@ -182,6 +183,8 @@ proxy-groups:
   - 英国节点-自动
   stash:
     filter: ^(?:[^c]|c[^u]|cu[^s]|cus[^t]|cust[^o]|custo[^m]).*[^A-Z-]
+    exclude-filter: (?i)^(custom-|自定义\|)
+    exclude-type: tailscale
 - name: 静态资源
   icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Cloudflare.png
   type: select
@@ -243,6 +246,17 @@ proxy-groups:
   - 新加坡节点
   - 台湾节点
   - 香港节点
+  - 手动选择
+- name: Tailscale
+  icon: https://cdn.jsdelivr.net/gh/shindgewongxj/WHATSINStash@master/icon/tailscale.png
+  type: select
+  proxies:
+  - DIRECT
+  - 选择代理
+  - 香港节点
+  - 新加坡节点
+  - 日本节点
+  - 美国节点
   - 手动选择
 - name: 学术服务
   icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Bookpedia.png
@@ -568,6 +582,8 @@ proxy-groups:
   stash:
     include-all: true
     filter: ^(?:[^c]|c[^u]|cu[^s]|cus[^t]|cust[^o]|custo[^m]).*[^A-Z-]
+    exclude-filter: (?i)^(custom-|自定义\|)
+    exclude-type: tailscale
     interval: 300
     tolerance: 50
     lazy: false
@@ -600,6 +616,8 @@ proxy-groups:
   stash:
     name: 🇭🇰香港节点-自动
     filter: (?i)(香港|🇭🇰|\bHK\b|Hong\s?Kong)
+    exclude-filter: (?i)^(custom-|自定义\|)
+    exclude-type: tailscale
     interval: 300
     tolerance: 50
     url: null
@@ -613,6 +631,8 @@ proxy-groups:
   stash:
     name: 🇭🇰香港节点
     filter: (?i)(香港|🇭🇰|\bHK\b|Hong\s?Kong)
+    exclude-filter: (?i)^(custom-|自定义\|)
+    exclude-type: tailscale
 - name: 台湾节点-自动
   hidden: true
   include-all: true
@@ -624,6 +644,8 @@ proxy-groups:
   stash:
     name: 🏝️台湾节点-自动
     filter: (?i)(台湾|臺灣|台北|🇹🇼|\bTW\b|Taiwan)
+    exclude-filter: (?i)^(custom-|自定义\|)
+    exclude-type: tailscale
     interval: 300
     tolerance: 50
     url: null
@@ -637,6 +659,8 @@ proxy-groups:
   stash:
     name: 🏝️台湾节点
     filter: (?i)(台湾|臺灣|台北|🇹🇼|\bTW\b|Taiwan)
+    exclude-filter: (?i)^(custom-|自定义\|)
+    exclude-type: tailscale
 - name: 新加坡节点-自动
   hidden: true
   include-all: true
@@ -648,6 +672,8 @@ proxy-groups:
   stash:
     name: 🇸🇬新加坡节点-自动
     filter: (?i)(新加坡|狮城|獅城|🇸🇬|\bSG\b|Singapore)
+    exclude-filter: (?i)^(custom-|自定义\|)
+    exclude-type: tailscale
     interval: 300
     tolerance: 50
     url: null
@@ -661,6 +687,8 @@ proxy-groups:
   stash:
     name: 🇸🇬新加坡节点
     filter: (?i)(新加坡|狮城|獅城|🇸🇬|\bSG\b|Singapore)
+    exclude-filter: (?i)^(custom-|自定义\|)
+    exclude-type: tailscale
 - name: 日本节点-自动
   hidden: true
   include-all: true
@@ -672,6 +700,8 @@ proxy-groups:
   stash:
     name: 🇯🇵日本节点-自动
     filter: (?i)(日本|东京|東京|大阪|🇯🇵|\bJP\b|Japan)
+    exclude-filter: (?i)^(custom-|自定义\|)
+    exclude-type: tailscale
     interval: 300
     tolerance: 50
     url: null
@@ -685,6 +715,8 @@ proxy-groups:
   stash:
     name: 🇯🇵日本节点
     filter: (?i)(日本|东京|東京|大阪|🇯🇵|\bJP\b|Japan)
+    exclude-filter: (?i)^(custom-|自定义\|)
+    exclude-type: tailscale
 - name: 美国节点-自动
   hidden: true
   include-all: true
@@ -696,6 +728,8 @@ proxy-groups:
   stash:
     name: 🇺🇸美国节点-自动
     filter: (?i)(美国|美國|洛杉矶|洛杉磯|圣何塞|聖何塞|西雅图|🇺🇸|\bUS\b|\bUSA\b|United\s?States|America)
+    exclude-filter: (?i)^(custom-|自定义\|)
+    exclude-type: tailscale
     interval: 300
     tolerance: 50
     url: null
@@ -709,6 +743,8 @@ proxy-groups:
   stash:
     name: 🇺🇸美国节点
     filter: (?i)(美国|美國|洛杉矶|洛杉磯|圣何塞|聖何塞|西雅图|🇺🇸|\bUS\b|\bUSA\b|United\s?States|America)
+    exclude-filter: (?i)^(custom-|自定义\|)
+    exclude-type: tailscale
 - name: 韩国节点-自动
   hidden: true
   include-all: true
@@ -720,6 +756,8 @@ proxy-groups:
   stash:
     name: 🇰🇷韩国节点-自动
     filter: (?i)(韩国|韓國|首尔|首爾|🇰🇷|\bKR\b|Korea)
+    exclude-filter: (?i)^(custom-|自定义\|)
+    exclude-type: tailscale
     interval: 300
     tolerance: 50
     url: null
@@ -733,6 +771,8 @@ proxy-groups:
   stash:
     name: 🇰🇷韩国节点
     filter: (?i)(韩国|韓國|首尔|首爾|🇰🇷|\bKR\b|Korea)
+    exclude-filter: (?i)^(custom-|自定义\|)
+    exclude-type: tailscale
 - name: 英国节点-自动
   hidden: true
   include-all: true
@@ -744,6 +784,8 @@ proxy-groups:
   stash:
     name: 🇬🇧英国节点-自动
     filter: (?i)(英国|英國|伦敦|倫敦|🇬🇧|\bUK\b|\bGB\b|United\s?Kingdom|Britain)
+    exclude-filter: (?i)^(custom-|自定义\|)
+    exclude-type: tailscale
     interval: 300
     tolerance: 50
     url: null
@@ -757,6 +799,8 @@ proxy-groups:
   stash:
     name: 🇬🇧英国节点
     filter: (?i)(英国|英國|伦敦|倫敦|🇬🇧|\bUK\b|\bGB\b|United\s?Kingdom|Britain)
+    exclude-filter: (?i)^(custom-|自定义\|)
+    exclude-type: tailscale
 - name: GLOBAL
   targets:
   - mihomo
@@ -770,6 +814,7 @@ proxy-groups:
   - AI 服务（国际）
   - Google AI
   - 反VPN直连
+  - Tailscale
   - 学术服务
   - AI 服务（大陆）
   - 加密货币

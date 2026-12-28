@@ -7,7 +7,8 @@ import yaml
 
 ALL_TARGETS = ('mihomo', 'stash')
 GROUP_KEY_ORDER = (
-    'name', 'icon', 'hidden', 'include-all', 'type', 'filter', 'url',
+    'name', 'icon', 'hidden', 'include-all', 'type', 'filter',
+    'exclude-filter', 'exclude-type', 'url',
     'proxies', 'interval', 'tolerance', 'lazy',
 )
 
