@@ -6,8 +6,8 @@ name: 通用分流
 desc: |-
   适用于 Mihomo / MetaCubeXD / Clash Verge Rev / Stash 等客户端的代理规则, 使用时完全覆盖机场原始规则, 确保跨机场使用的一致性.
 author: flmaximwang@icloud.com
-date: '2026-12-28'
-version: 3.5.0
+date: '2026-12-30'
+version: 3.5.1
 
 rule-providers:
   StaticResources:
@@ -455,6 +455,9 @@ rules: #!replace
 - DST-PORT,41641,DIRECT
 - DST-PORT,3478,DIRECT
 - DST-PORT,33445,DIRECT
+- DOMAIN-SUFFIX,ts.net,DIRECT
+- IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
+- IP-CIDR6,fd7a:115c:a1e0::/48,DIRECT,no-resolve
 - DOMAIN-SUFFIX,vfsglobal.com,反VPN直连
 - DOMAIN-SUFFIX,vfsglobal.cn,反VPN直连
 - DOMAIN-SUFFIX,vfsglobal.com.cn,反VPN直连

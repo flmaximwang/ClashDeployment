@@ -6,9 +6,7 @@
   - DST-PORT,41641,DIRECT
   - DST-PORT,3478,DIRECT
   - DST-PORT,33445,DIRECT
-- section: Tailscale Tailnet 内网直连（Mihomo）
-  targets:
-  - mihomo
+- section: Tailscale Tailnet 内网直连（三端共用）
   items:
   - DOMAIN-SUFFIX,ts.net,DIRECT
   - IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
