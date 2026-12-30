@@ -38,7 +38,7 @@ TAILSCALE_COMMON_RULES = (
     'DST-PORT,33445,DIRECT',
 )
 
-TAILSCALE_TAILNET_RULES = (
+TAILSCALE_MIHOMO_ONLY_RULES = (
     'DOMAIN-SUFFIX,ts.net,DIRECT',
     'IP-CIDR,100.64.0.0/10,DIRECT,no-resolve',
     'IP-CIDR6,fd7a:115c:a1e0::/48,DIRECT,no-resolve',
@@ -210,10 +210,9 @@ class TestRuleOrdering(unittest.TestCase):
                     f'{label} 中 {ts_rule} 必须早于 StaticResources / AdditionalCDNResources / GFWList',
                 )
 
-        # tailnet 内网地址三端统一 DIRECT（Stash 不再依赖内置 Tailscale 设备覆写，
-        # 也避免通过 HTTP 代理访问 100.64.0.0/10 时落入 MATCH 走境外节点超时）
-        for rule in TAILSCALE_TAILNET_RULES:
-            self.assertEqual(stash_rules.count(rule), 1, f'Stash 缺少规则：{rule}')
+        # tailnet 内网路由在 Stash 由设备独立覆写承接，不在 General.stoverride 中
+        for rule in TAILSCALE_MIHOMO_ONLY_RULES:
+            self.assertNotIn(rule, stash_rules, f'Stash General.stoverride 不应包含每设备规则：{rule}')
             self.assertEqual(mihomo_rules.count(rule), 1, f'Mihomo 缺少规则：{rule}')
             self.assertEqual(verge_rules.count(rule), 1, f'Verge 缺少规则：{rule}')
 

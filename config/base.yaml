@@ -8,8 +8,8 @@
 meta:
   name: 通用分流
   author: flmaximwang@icloud.com
-  date: '2026-12-30'
-  version: 3.5.1
+  date: '2026-12-28'
+  version: 3.5.0
   desc: "适用于 Mihomo / MetaCubeXD / Clash Verge Rev / Stash 等客户端的代理规则, 使用时完全覆盖机场原始规则, 确保跨机场使用的一致性."
 target_mappings:
   stash:
